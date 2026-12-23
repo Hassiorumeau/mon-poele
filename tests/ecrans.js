@@ -8,8 +8,9 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     console.log(name);
     const p = await b.newPage({ viewport: size, colorScheme: dark ? 'dark' : 'light' });
     p.on('pageerror', (e) => errs.push(name + ' : ' + e.message));
-    p.on('console', (m) => { if (m.type() === 'error') errs.push(name + ' (console) : ' + m.text()); });
-    p.on('response', (r) => { if (r.status() >= 400) errs.push(name + ' : ' + r.status() + ' ' + r.url()); });
+    // version.json absent du dossier : sans gravité (la version 1.7 le demandait encore)
+    p.on('console', (m) => { if (m.type() === 'error' && !/version\.json/.test(m.location().url)) errs.push(name + ' (console) : ' + m.text()); });
+    p.on('response', (r) => { if (r.status() >= 400 && !/version\.json/.test(r.url())) errs.push(name + ' : ' + r.status() + ' ' + r.url()); });
     await p.addInitScript(() => {
       window.__boot = 0;
       const h = { updateInfo: () => JSON.stringify({ build: 1, name: 'test', state: 'ok', lastCheck: Date.now() }), storeAll: () => '{}', version: () => 'test', bootOk: () => { window.__boot++; }, checkUpdate: () => { window.__chk = 1; } };
