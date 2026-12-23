@@ -1,0 +1,35 @@
+#!/bin/bash
+# Contrôle complet à passer avant chaque publication. Tout doit être bon, sinon on ne pousse pas.
+# PRIVE="mot1|mot2" ajoute des mots à chercher (prénom, numéro…) : ne pas les écrire dans le dépôt.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
+T=$(mktemp -d); PID=; trap 'rm -rf "$T"; [ -z "$PID" ] || kill $PID' EXIT
+echo "1. Code et empreintes"
+for f in app faq stove params sw; do node --check $f.js; done
+python3 - <<'P'
+import hashlib, json, os, sys
+v = json.load(open('mise-a-jour/version.json')); d = f"mise-a-jour/{v['dir']}/"
+assert v['dir'] == f"v{v['build']}" and v == json.load(open('version.json')), 'version.json différents'
+for f, h in v['files'].items():
+    for p in (d + f, f):
+        assert hashlib.sha256(open(p, 'rb').read()).hexdigest() == h, 'empreinte fausse : ' + p
+found = {os.path.relpath(os.path.join(r, x), d) for r, _, fs in os.walk(d) for x in fs}
+assert found == set(v['files']), 'fichiers en trop ou manquants'
+print(f"   version {v['name']} (n° {v['build']}), {len(found)} fichiers")
+P
+echo "2. Données personnelles et secrets"
+git ls-files -co --exclude-standard | grep -iE 'keystore|\.jks$|\.pass$' && { echo "SECRET dans le dépôt"; exit 1; }
+R='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}|(\+33|\b0)[ .-]?[1-9]([ .-]?[0-9]{2}){4}\b|\b(192\.168|10\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\b|duckdns\.org|\bLT[0-9]{6}[0-9]*[1-9]|\b[A-Za-z0-9]{64}\b'"${PRIVE:+|$PRIVE}"
+if git ls-files -co --exclude-standard | sort -u | grep -vE 'mqtt\.min\.js|version\.json|^tests/verifier\.sh|\.(png|apk)$' | xargs -d '\n' grep -nIiE "$R"; then echo "DONNÉE PERSONNELLE possible"; exit 1; fi
+echo "3. Écrans"
+python3 -m http.server 8137 --bind 127.0.0.1 >/dev/null 2>&1 & PID=$!; sleep 1
+U=http://127.0.0.1:8137/mise-a-jour/
+D=$(python3 -c "import json; print(json.load(open('mise-a-jour/version.json'))['dir'])")
+node tests/ecrans.js $U$D/
+echo "4. Mise à jour depuis la version précédente"
+javac -nowarn -d "$T" android/src/fr/monpoele/app/UpdateCore.java tests/MajTest.java 2>/dev/null
+B=${D#v}
+java -cp "$T" MajTest $((B-1)) "$T/a" $U $U | tee "$T/o"
+[ "$(cut -d' ' -f1,2 "$T/o" | tr '\n' ' ')" = "new $B ok $B " ]
+echo "TOUT EST BON"

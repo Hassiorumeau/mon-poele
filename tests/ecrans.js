@@ -1,0 +1,46 @@
+// Ouvre l'appli en mode démo dans Chromium, parcourt tous les écrans et échoue à la moindre erreur. Usage : node ecrans.js <url>
+const { execSync } = require('child_process');
+let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+(async () => {
+  const b = await pw.chromium.launch(); const errs = [];
+  const ok = (c, t) => { if (c) console.log('  ok : ' + t); else errs.push(t); };
+  for (const [name, size, dark] of [['téléphone', { width: 390, height: 844 }, false], ['petit écran sombre', { width: 320, height: 568 }, true]]) {
+    console.log(name);
+    const p = await b.newPage({ viewport: size, colorScheme: dark ? 'dark' : 'light' });
+    p.on('pageerror', (e) => errs.push(name + ' : ' + e.message));
+    p.on('console', (m) => { if (m.type() === 'error') errs.push(name + ' (console) : ' + m.text()); });
+    p.on('response', (r) => { if (r.status() >= 400) errs.push(name + ' : ' + r.status() + ' ' + r.url()); });
+    await p.addInitScript(() => {
+      window.__boot = 0;
+      const h = { updateInfo: () => JSON.stringify({ build: 1, name: 'test', state: 'ok', lastCheck: Date.now() }), storeAll: () => '{}', version: () => 'test', bootOk: () => { window.__boot++; }, checkUpdate: () => { window.__chk = 1; } };
+      window.MonPoeleAndroid = new Proxy(h, { get: (t, k) => (k in t ? t[k] : () => '') });
+    });
+    await p.goto(process.argv[2] + 'index.html?demo');
+    await p.waitForFunction(() => document.getElementById('splash').classList.contains('hidden'), null, { timeout: 20000 });
+    ok(await p.evaluate(() => window.__boot > 0), 'démarrage confirmé à Android (bootOk)');
+    ok(/\d/.test(await p.textContent('#targetValue')), 'température affichée');
+    for (const t of ['prog', 'info', 'help', 'adv', 'home']) {
+      await p.click(`.tabbtn[data-tab="${t}"]`); await p.waitForTimeout(300);
+      ok(await p.isVisible('#tab-' + t), 'écran ' + t);
+      const w = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      ok(w <= 1, `écran ${t} : rien ne dépasse en largeur`);
+    }
+    const before = await p.textContent('#targetValue');
+    await p.click('#btnPlus');
+    await p.waitForSelector('#confirm:not(.hidden)', { timeout: 8000 });
+    await p.click('#confirmNo'); await p.waitForTimeout(600);
+    ok((await p.textContent('#targetValue')) === before, 'annuler remet la température');
+    await p.click('#btnPlus'); await p.waitForSelector('#confirm:not(.hidden)', { timeout: 8000 });
+    await p.click('#confirmYes'); await p.waitForTimeout(2500);
+    ok((await p.textContent('#targetValue')) !== before, 'confirmer change la température');
+    await p.click('.tabbtn[data-tab="adv"]'); await p.click('#advUnlock'); await p.waitForTimeout(300);
+    if (await p.isVisible('#confirm')) await p.click('#confirmYes');
+    await p.waitForTimeout(300);
+    ok(await p.isVisible('#advArea'), 'réglages avancés');
+    await p.evaluate(() => document.getElementById('u_check').click());
+    ok(await p.evaluate(() => window.__chk === 1), 'bouton Vérifier maintenant');
+    await p.close();
+  }
+  await b.close();
+  if (errs.length) { console.log('ERREURS :\n- ' + errs.join('\n- ')); process.exit(1); }
+})().catch((e) => { console.log('ERREUR : ' + e.message); process.exit(1); });

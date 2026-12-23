@@ -802,7 +802,9 @@ function errorLines() {
   return l.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
 let APP_VERSION = '';
-fetch('version.json').then((r) => r.json()).then((v) => { APP_VERSION = v.name || ''; }).catch(() => {});
+// Dans l'appli Android, c'est Android qui connaît la version installée (version.json est celui de l'APK, pas de la mise à jour)
+try { APP_VERSION = JSON.parse(APK.updateInfo()).name || ''; } catch { /* navigateur */ }
+if (!APP_VERSION) fetch('version.json').then((r) => r.json()).then((v) => { APP_VERSION = v.name || ''; }).catch(() => {});
 
 /* Un SMS avec « ê » ou « ° » coûte deux fois plus cher : on garde les seules lettres accentuées prévues par le SMS (é è à ù). */
 const smsText = (t) => t.replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/ ?°C/g, ' C').replace(/[’‘]/g, "'").replace(/[«»]/g, '"').replace(/…/g, '...')

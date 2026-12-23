@@ -1,10 +1,10 @@
 {
- "build": 8,
- "name": "1.7",
- "dir": "v8",
+ "build": 9,
+ "name": "1.7.1",
+ "dir": "v9",
  "files": {
   "index.html": "a631ad255826cf24cadb4a82eb8398292a5333edd63d49a4091d8ca68f180cf2",
-  "app.js": "0a9b34cf30ea97fdd8e89f54746ef5d7749021041c600fa78886c83e7c437a25",
+  "app.js": "ea7bd784a20143607190fba99460d570e1dc305b4b3856c33102a7d0aa9dd17c",
   "faq.js": "86e6f80ec03eb043e36d7f4cafc2d98e5d3c4513587913b2382cc16980c69f1d",
   "stove.js": "f1585e7f6a8a39dbbe606c104027d056163d76daa422342114d270ee42660efe",
   "params.js": "3353ddd15389586a14e27ce5d73e702762b30d55fdea92b0a8a1ad9073c74b9f",
@@ -18,7 +18,7 @@
  },
  "sizes": {
   "index.html": 17674,
-  "app.js": 125208,
+  "app.js": 125448,
   "faq.js": 28401,
   "stove.js": 8478,
   "params.js": 16953,

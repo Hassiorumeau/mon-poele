@@ -90,7 +90,12 @@ Le dépôt doit rester **public** et garder son nom et sa branche `main` : l'app
 
 **Ce qui ne peut pas se mettre à jour tout seul :** la partie Android elle-même (l'APK). Android impose une confirmation sur le téléphone pour installer un APK hors Play Store. Cette partie est volontairement minuscule (elle affiche les pages et gère les mises à jour) : elle ne devrait presque jamais changer.
 
-**Publier une mise à jour :** `android/make-update.sh <numéro> <nom>` (par exemple `./make-update.sh 9 1.8`) écrit `mise-a-jour/version.json` et `mise-a-jour/v9/`. Il suffit ensuite de pousser sur `main`. Le numéro doit toujours augmenter.
+**Publier une mise à jour :**
+1. `android/make-update.sh <numéro> <nom>` (par exemple `./make-update.sh 10 1.8`) écrit `mise-a-jour/version.json` et `mise-a-jour/v10/`. Le numéro doit toujours augmenter.
+2. `tests/verifier.sh` contrôle le code, les empreintes, l'absence de données personnelles, tous les écrans en mode démo et la mise à jour depuis la version précédente. **Ne rien pousser s'il n'affiche pas « TOUT EST BON ».**
+3. Commit, puis push sur `main`.
+
+**Revenir en arrière :** `android/retour.sh <numéro>` (par exemple `./retour.sh 9`) republie l'ancienne version sous un nouveau numéro, car les téléphones n'acceptent qu'un numéro plus grand. Refaire ensuite les étapes 2 et 3. Les téléphones reprennent l'ancienne version au lancement suivant. Les 5 dernières versions sont gardées dans `mise-a-jour/`, et toutes restent dans l'historique Git. Ce retour concerne les pages de l'appli, pas la partie Android (l'APK).
 
 ## 6. Pour ne pas avoir à y revenir
 
