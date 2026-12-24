@@ -149,7 +149,7 @@ class MqttLink {
     c.on('error', (e) => this.h.status('error', e && e.message));
     c.on('message', (topic, payload) => this._message(topic, payload.toString()));
   }
-  stop() { if (this.client) this.client.end(true); this.client = null; this.queue.forEach((j) => j.reject(new Error('stopped'))); this.queue = []; }
+  stop() { if (this.client) this.client.end(true); this.client = null; const l = this.queue; this.queue = []; if (this.inflight) { clearTimeout(this.inflight.timer); l.unshift(this.inflight); this.inflight = null; } l.forEach((j) => j.reject(new Error('stopped'))); }
   get connected() { return !!(this.client && this.client.connected); }
   send(cmd, timeout = 12000) {
     return new Promise((resolve, reject) => {
@@ -355,10 +355,16 @@ function handleRaw(sub, payload) {
   try { v = JSON.parse(payload); } catch { /* texte brut */ }
   if (sub.startsWith('update/')) return;
   if (PUSH_SYS.includes(sub)) { S.sys[sub] = v; if (sub === 'Core' && v && num(v.uptime) !== null) { const b = Date.now() - num(v.uptime) * 1000; if (Math.abs(b - J.boot) > 120000) { J.boot = b; saveJournal(); } } scheduleRender(); return; }
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    if (sub === 'WPC' && 'TIMER' in v) v = { ...v, TIMER: stampTimer(v.TIMER) };
-    Object.assign(S.d, v);
-  } else S.d[key] = v;
+  // Le module publie le minuteur en texte (« On at 12:30 », « No timer »), sans le temps restant : on garde celui lu avec WPC ALLS
+  const isObj = v && typeof v === 'object' && !Array.isArray(v);
+  const tm = isObj ? v.TIMER : key === 'TIMER' ? v : undefined;
+  if (typeof tm === 'string') {
+    if (tm === 'No timer') S.d.TIMER = null;
+    else if (!S.d.TIMER) probeWpc();
+  }
+  if (isObj) { const { TIMER, ...rest } = v; Object.assign(S.d, rest); }
+  else if (key !== 'TIMER') S.d[key] = v;
+  if (S.d.STOVE_DATETIME && (key === 'STOVE_DATETIME' || (isObj && 'STOVE_DATETIME' in v))) S.timeAt = Date.now();
   S.lastData = Date.now();
   scheduleRender();
 }
@@ -484,6 +490,8 @@ let polls = 0;
 setInterval(async () => {
   if (document.hidden || !LINK || !LINK.connected || refreshing) return;
   const q = { quiet: true };
+  // Lecture ratée au démarrage (poêle branché après le module, coupure) : sans elle, la sonde de la pièce et le bouton Automatique sont inconnus
+  if (!S.stdt) try { await cmd('GET STDT', null, q); } catch { /* on réessaiera */ }
   try { await cmd('GET ALLS', null, q); } catch { /* rien */ }
   if (S.wpcOk !== false && polls % 3 === 0) await probeWpc();
   polls++;
@@ -1498,6 +1506,8 @@ $('editorBody').addEventListener('click', async (e) => {
   }
 });
 
+// Le module accepte 16 octets par nom, et une lettre accentuée en prend 2
+function cutName(t) { let c = [...t]; while (new TextEncoder().encode(c.join('')).length > 16) c.pop(); return c.join('').trim(); }
 async function saveWpcChrono() {
   const chr = ED.chr;
   for (const p of chr.p) if (p && !p[0].trim()) { toast('Chaque programme doit avoir un nom.', true); return; }
@@ -1512,7 +1522,7 @@ async function saveWpcChrono() {
     }
     w.push(slots.map((s) => `${s.start}-${s.end}:${s.prog}`).join(','));
   }
-  const p = chr.p.map((x) => (x ? [x[0].replace(/\+/g, ' ').trim().slice(0, 16), x[1], x[2], x[3], x[4], x[5]] : null));
+  const p = chr.p.map((x) => (x ? [cutName(x[0].replace(/\+/g, ' ').trim()), x[1], x[2], x[3], x[4], x[5]] : null));
   const payload = { chr: { gap: !!chr.gap, rea: !!chr.rea, p, w } };
   const r = await cmd('WPC CJWR ' + JSON.stringify(payload), '✓ Programmation enregistrée').catch(() => null);
   if (r && r.cancelled) { buildEditor(); return; }
@@ -1545,12 +1555,13 @@ async function saveStoveChrono() {
   }
   if (!(await confirmBox('📅', `Enregistrer la programmation ? (${cmds.length} changement${cmds.length > 1 ? 's' : ''})`))) { toast('Annulé, rien n\'a été changé.'); buildEditor(); return; }
   toast(`Envoi de ${cmds.length} réglage(s)…`);
+  let done = true;
   for (const x of cmds) {
     const r = await cmd(x, null, { confirmed: true }).catch(() => null);
-    if (!r || !r.SUCCESS) { toast('Enregistrement interrompu : le poêle n\'a pas tout accepté.', true); break; }
+    if (!r || !r.SUCCESS) { done = false; break; }
   }
   await cmd('GET CHRD', null, { quiet: true }).catch(() => {});
-  toast('✓ Programmation enregistrée');
+  if (done) toast('✓ Programmation enregistrée'); else toast('Enregistrement interrompu : le poêle n\'a pas tout accepté. Vérifiez la programmation affichée.', true);
   buildEditor();
 }
 
@@ -1980,7 +1991,7 @@ window.monpoeleApplyCode = (text) => { const c = parseSetup(text); if (c) applyS
 // Bouton « retour » d'Android : ferme d'abord la fenêtre ouverte, puis revient à l'accueil
 window.monpoeleBack = () => {
   if (!$('confirm').classList.contains('hidden')) { $('confirmNo').click(); return true; }
-  for (const id of ['connSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
+  for (const id of ['connSheet', 'helpSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
   if (!$('setup').classList.contains('hidden') && CFG.mode) { $('setup').classList.add('hidden'); return true; }
   if (currentTab !== 'home') { switchTab('home'); return true; }
   return false;
