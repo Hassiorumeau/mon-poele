@@ -49,6 +49,9 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     if (await p.isVisible('#confirm')) await p.click('#confirmYes');
     await p.waitForTimeout(300);
     ok(await p.isVisible('#advArea'), 'réglages avancés');
+    ok(!(await p.isVisible('#bilanSheet')), 'démo : le bilan ne s\'ouvre pas tout seul');
+    await p.click('#bilanBtn'); await p.waitForFunction(() => !BILAN.busy && BILAN.sms, null, { timeout: 40000 });
+    ok(/^ESSAI/.test(await p.textContent('#bilanText')), 'bilan complet'); await p.click('#bilanClose');
     await p.evaluate(() => document.getElementById('u_check').click());
     ok(await p.evaluate(() => window.__chk === 1), 'bouton Vérifier maintenant');
     await p.close();

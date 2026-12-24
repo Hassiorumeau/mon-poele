@@ -350,3 +350,9 @@ details.manual summary { cursor: pointer; color: var(--muted); font-weight: 600;
 .legal h3 { text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--text); margin: 18px 0 4px; }
 .legal p, .legal li { font-size: .95rem; line-height: 1.45; margin: 0 0 8px; } .legal ul { padding-left: 20px; margin: 0; } .legal a { color: var(--accent); font-weight: 600; }
 .legal summary { padding: 10px 0; font-weight: 600; } .legal .lic { white-space: pre-line; overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }
+
+/* ===== Bilan ===== */
+#bilanText { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; font-size: .85rem; }
+
+/* ===== Nouveautés ===== */
+.newslist { margin: 0 0 18px; padding-left: 22px; font-size: 1.1rem; line-height: 1.4; } .newslist li { margin-bottom: 10px; }

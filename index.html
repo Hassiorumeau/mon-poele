@@ -236,6 +236,12 @@
     <button id="helperSave" class="btn wide" type="button">Enregistrer</button>
   </div>
 
+  <div class="card" id="bilanCard">
+    <h2>📋 Bilan complet</h2>
+    <p class="hint">Contrôle tout et prépare un message à envoyer à la personne qui s'occupe de l'application. Rien n'est changé sur le poêle.</p>
+    <button id="bilanBtn" class="btn wide" type="button">Faire le bilan</button>
+  </div>
+
   <div class="card" id="fan34Card">
     <h2>🌀 Ventilateurs supplémentaires</h2>
     <div id="fan34"></div>
@@ -320,6 +326,7 @@
     <button id="splashRetry" class="btn wide">🔄 Réessayer</button>
     <button id="splashDiag" class="btn secondary wide" type="button">🔍 Auto-diagnostic</button>
     <button id="splashConn" class="linkbtn">Modifier la connexion</button>
+    <button id="splashBilan" class="linkbtn" type="button">Faire le bilan complet</button>
   </div>
 </div>
 <div id="setup" class="overlay hidden">
@@ -356,6 +363,34 @@
   </div>
 </div>
 
+<!-- ===== Nouveautés ===== -->
+<div id="newsSheet" class="overlay hidden">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+    <h2 id="newsTitle">🎁 Nouveautés</h2>
+    <ul id="newsList" class="newslist"></ul>
+    <button id="newsClose" class="btn wide" type="button">J'ai compris</button>
+  </div>
+</div>
+
+<!-- ===== Bilan complet ===== -->
+<div id="bilanSheet" class="overlay hidden">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bilanTitle">
+    <h2 id="bilanTitle">📋 Bilan de l'installation</h2>
+    <p class="hint">Pour la personne qui a installé l'application. Rien n'est changé sur le poêle, et rien ne part sans vous.</p>
+    <div id="bilanState" role="status" aria-live="polite"></div>
+    <div id="bilanDone" class="hidden">
+      <div class="form"><label for="bilanPhone">Votre numéro de téléphone</label><input id="bilanPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="06 …"></div>
+      <a id="bilanSms" class="btn wide linkbtnbig" href="#" role="button">💬 Préparer le SMS</a>
+      <p id="bilanSize" class="hint"></p>
+      <p id="bilanText" class="smsbox"></p>
+      <button id="bilanShare" class="btn secondary wide" type="button">Partager le texte complet</button>
+      <button id="bilanCopy" class="btn secondary wide" type="button">Copier le texte complet</button>
+      <button id="bilanAgain" class="btn secondary wide" type="button">Recommencer</button>
+    </div>
+    <button id="bilanClose" class="btn secondary wide" type="button">Fermer</button>
+  </div>
+</div>
+
 <!-- ===== Mentions légales ===== -->
 <div id="legalSheet" class="overlay hidden">
   <div class="sheet legal" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
@@ -375,7 +410,7 @@
       <li><b>Sur ce téléphone :</b> les réglages, le code de connexion, le nom et le numéro de la personne à prévenir, et les derniers incidents du poêle. Désinstaller l'application les efface.</li>
       <li><b>Par le serveur de liaison flespi</b> (Gurtam UAB, Vilnius, Lituanie) : les commandes, les mesures du poêle et les informations techniques de son boîtier.</li>
       <li><b>Mises à jour :</b> le téléphone contacte GitHub. Si la connexion est coupée, l'auto-diagnostic contacte aussi GitHub et Google pour savoir si Internet marche. Comme pour tout site, ils voient l'adresse Internet du téléphone.</li>
-      <li><b>SMS d'aide :</b> il ne part que si vous appuyez vous-même sur Envoyer.</li>
+      <li><b>SMS d'aide et bilan :</b> ils ne partent que si vous les envoyez vous-même. Le bilan ne contient ni code de connexion, ni nom, ni numéro.</li>
     </ul>
     <p>L'application ne contient aucun suivi, aucune statistique et aucune publicité.</p>
     <h3>Logiciel libre utilisé</h3>

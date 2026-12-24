@@ -19,6 +19,14 @@ found = {os.path.relpath(os.path.join(r, x), d) for r, _, fs in os.walk(d) for x
 assert found == set(v['files']), 'fichiers en trop ou manquants'
 print(f"   version {v['name']} (n° {v['build']}), {len(found)} fichiers")
 P
+node - <<'P'
+const fs = require('fs'), v = require(process.cwd() + '/mise-a-jour/version.json'), src = fs.readFileSync('app.js', 'utf8');
+const old = fs.readdirSync('mise-a-jour').filter((d) => /^v\d+$/.test(d) && d !== v.dir).some((d) => fs.readFileSync(`mise-a-jour/${d}/app.js`, 'utf8') === src);
+const m = src.match(/const NEWS = (\{[\s\S]*?\n\});/), l = m && eval('(' + m[1] + ')')[v.build];
+if (old) console.log('   retour à une ancienne version : pas de nouveautés à annoncer');
+else if (!Array.isArray(l) || !l.length || l.length > 3 || l.some((x) => !x.trim() || x.length > 100)) { console.log(`NOUVEAUTÉS manquantes ou trop longues pour la version n° ${v.build} (NEWS dans app.js : 1 à 3 phrases de 100 signes au plus)`); process.exit(1); }
+else console.log('   nouveautés : ' + l.join(' | '));
+P
 echo "2. Données personnelles et secrets"
 git ls-files -co --exclude-standard | grep -iE 'keystore|\.jks$|\.pass$' && { echo "SECRET dans le dépôt"; exit 1; }
 R='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}|(\+33|\b0)[ .-]?[1-9]([ .-]?[0-9]{2}){4}\b|\b(192\.168|10\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\b|duckdns\.org|\bLT[0-9]{6}[0-9]*[1-9]|\b[A-Za-z0-9]{64}\b'"${PRIVE:+|$PRIVE}"

@@ -40,6 +40,13 @@ const todayIdx = () => (new Date().getDay() + 6) % 7; // lundi = 0
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* Pour le bilan : dernières erreurs de l'appli et suivi de la connexion (rien n'est envoyé) */
+const JSERR = [], NETLOG = [], T_START = Date.now();
+const noteErr = (e) => { const t = String((e && e.message) || e).slice(0, 120); if (!JSERR.includes(t)) JSERR.push(t); if (JSERR.length > 5) JSERR.shift(); };
+window.addEventListener('error', (e) => noteErr(`${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno || 0})`));
+window.addEventListener('unhandledrejection', (e) => noteErr(e.reason));
+const noteNet = (x) => { if (NETLOG.length && NETLOG[NETLOG.length - 1].endsWith(' ' + x)) return; NETLOG.push(`${Math.round((Date.now() - T_START) / 1000)}s ${x}`); if (NETLOG.length > 20) NETLOG.shift(); };
+
 function toast(msg, isErr = false) {
   const t = $('toast');
   t.textContent = msg;
@@ -372,13 +379,13 @@ function handleRaw(sub, payload) {
 function startLink() {
   if (LINK) LINK.stop();
   S.d = {}; S.stdt = null; S.chrd = null; S.cjrd = null; S.wpcOk = null; S.module = null; S.authErr = false; S.topicErr = false;
-  S.lastData = 0; S.timeAt = 0; loadJournal();
+  S.lastData = 0; S.timeAt = 0; loadJournal(); DIAG.last = null;
   S.broker = 'idle'; // pour relire toutes les données dès la nouvelle connexion
   if (typeof PV !== 'undefined') { Object.keys(PV).forEach((k) => delete PV[k]); Object.keys(PEDIT).forEach((k) => delete PEDIT[k]); loadOrig(); document.querySelectorAll('.prow[data-k]').forEach((el) => updateRowEl(el, el.dataset.k)); }
   const handlers = {
     status: (st, err) => {
       const was = S.broker;
-      S.broker = st; S.brokerErr = err || '';
+      S.broker = st; S.brokerErr = st === 'topic' ? '' : err || ''; noteNet(st);
       if (st === 'online') { S.authErr = false; S.topicErr = false; }
       if (st === 'topic') S.topicErr = true;
       if (st === 'error' && /not authori|bad user|password|refused/i.test(err || '')) S.authErr = true;
@@ -386,7 +393,7 @@ function startLink() {
       scheduleRender();
     },
     module: (v) => {
-      const was = S.module; S.module = String(v);
+      const was = S.module; S.module = String(v); noteNet('module=' + S.module);
       if (S.module === '2' && was !== null && was !== '2') refreshAll(); // le poêle revient : on relit tout
       scheduleRender();
     },
@@ -623,7 +630,7 @@ function renderConn() {
     html = `<b>🚨 ${esc(STATUS_TEXT[s] || 'Alarme ' + s)}</b><br>${esc(ALARM_HELP[s] || 'Le poêle s\'est mis en sécurité. Vérifiez-le, puis réinitialisez l\'alarme.')}`
       + '<br><button class="btn" id="resetAlarm">Réinitialiser l\'alarme</button>'
       + (alarmFaq(s) ? ` <button class="btn secondary" id="alarmHelp">❓ Que faire ?</button>` : '')
-      + (HELPER.phone ? ` <button class="btn secondary" id="alarmCall">📞 Appeler à l'aide</button>` : '');
+      + ' <button class="btn secondary" id="alarmDiag">🔍 Auto-diagnostic</button>';
   } else if (c.banner) {
     bcls = 'warnb';
     html = `${c.icon} <b>${esc(c.title)}.</b> ${esc(c.help)}`;
@@ -632,7 +639,7 @@ function renderConn() {
   if (b.dataset.html !== html) {
     b.innerHTML = html; b.dataset.html = html;
     if ($('alarmHelp')) $('alarmHelp').onclick = () => openFaq(alarmFaq(status()) || '');
-    if ($('alarmCall')) $('alarmCall').onclick = openHelpSheet;
+    if ($('alarmDiag')) $('alarmDiag').onclick = openDiag;
     const rb = $('resetAlarm');
     if (rb) rb.onclick = async () => {
       if (canWrite() && await confirmBox('🚨', 'Réinitialiser l\'alarme ? Le poêle restera éteint, vous pourrez le rallumer ensuite.')) {
@@ -824,6 +831,7 @@ function helpMessage() {
   const add = (...x) => { const y = x.filter(Boolean).join(', '); if (y) l.push(y); };
   const age = S.lastData ? Date.now() - S.lastData : null;
 
+  if (DIAG.last && Date.now() - DIAG.last < 15 * 60000) l.push('', `DIAGNOSTIC ${hm(DIAG.last)}`, DIAG.sum);
   l.push('', 'POÊLE');
   if (s === null) l.push('Aucune information reçue du poêle');
   else {
@@ -890,7 +898,6 @@ async function openHelpSheet() {
   journalTick();
   if (!$('helpSheet').classList.contains('hidden')) fillHelpSheet();
 }
-$('askHelp').onclick = openHelpSheet;
 $('helpClose').onclick = () => $('helpSheet').classList.add('hidden');
 $('helpSheet').onclick = (e) => { if (e.target.id === 'helpSheet') $('helpSheet').classList.add('hidden'); };
 $('helperName').value = HELPER.name; $('helperPhone').value = HELPER.phone;
@@ -902,6 +909,10 @@ $('helperSave').onclick = () => {
   toast(phone ? '✓ Numéro enregistré' : 'Numéro effacé');
   scheduleRender();
 };
+/* À propos et mentions légales */
+$('legalBtn').onclick = () => { $('legalSheet').classList.remove('hidden'); $('legalSheet').firstElementChild.scrollTop = 0; };
+$('legalClose').onclick = () => $('legalSheet').classList.add('hidden');
+$('legalSheet').onclick = (e) => { if (e.target.id === 'legalSheet') $('legalSheet').classList.add('hidden'); };
 document.querySelectorAll('[data-ico=auto]').forEach((e) => (e.innerHTML = AUTO_SVG));
 
 /* Poêle animé au centre du cadran : il montre l'état réel lu sur le poêle */
@@ -1636,6 +1647,7 @@ function renderAdv() {
       return `<p class="hint">${label}</p><div class="chips">${chips}</div>`;
     }).join('');
   }
+  $('aboutVer').textContent = APP_VERSION;
   $('aboutMode').textContent = CFG.mode === 'demo' ? 'Mode démo : aucun vrai poêle n\'est piloté.' : `Serveur : ${CFG.url} · sujet « ${CFG.base} »`;
 }
 document.addEventListener('click', async (e) => {
@@ -1991,7 +2003,8 @@ window.monpoeleApplyCode = (text) => { const c = parseSetup(text); if (c) applyS
 // Bouton « retour » d'Android : ferme d'abord la fenêtre ouverte, puis revient à l'accueil
 window.monpoeleBack = () => {
   if (!$('confirm').classList.contains('hidden')) { $('confirmNo').click(); return true; }
-  for (const id of ['connSheet', 'helpSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
+  if (!$('diagSheet').classList.contains('hidden')) { closeDiag(); return true; }
+  for (const id of ['connSheet', 'helpSheet', 'legalSheet', 'bilanSheet', 'newsSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
   if (!$('setup').classList.contains('hidden') && CFG.mode) { $('setup').classList.add('hidden'); return true; }
   if (currentTab !== 'home') { switchTab('home'); return true; }
   return false;
@@ -2118,6 +2131,142 @@ function openFaq(id) {
 buildFaq();
 
 /* =========================================================================
+ * Auto-diagnostic (onglet Aide et écran de chargement en échec)
+ * Contrôle la chaîne dans l'ordre et s'arrête au premier maillon cassé. Il ne fait que lire : rien n'est modifié sur le poêle.
+ * ========================================================================= */
+const DIAG_STEPS = ['Internet du téléphone', 'Serveur de liaison', 'Boîtier du poêle', 'Liaison avec le poêle', 'Alarmes', 'Mesures et heure'];
+const DIAG = { run: 0, busy: false, rows: [], finds: [], last: null, sum: '' };
+const DIAG_PANEL = 'En attendant, utilisez les boutons du poêle.';
+const DIAG_CALL = 'Si cela continue, prévenez la personne qui a installé l\'application.';
+
+const diagWait = async (test, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (test()) return true; return !!test(); };
+/* Internet marche-t-il ? Deux adresses, pour ne pas accuser le téléphone si l'une des deux est en panne */
+async function netProbe(url, opts) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal, ...opts }); return r.ok || r.type === 'opaque'; } catch { return false; } finally { clearTimeout(t); }
+}
+async function hasInternet() {
+  if (navigator.onLine === false) return false;
+  const r = [netProbe('https://raw.githubusercontent.com/Hassiorumeau/mon-poele/main/mise-a-jour/version.json'), netProbe('https://www.gstatic.com/generate_204', { mode: 'no-cors' })];
+  return (await r[0]) || (await r[1]);
+}
+
+/* Un problème trouvé : k = 'x' (bloquant) ou 'w' (à surveiller), t = la phrase, todo = quoi faire, act = boutons */
+const DIAG_FIND = {
+  net: () => ({ k: 'x', s: 'Pas de connexion', t: 'Le téléphone n\'a pas Internet.', todo: ['Activez le Wi-Fi ou les données mobiles, et vérifiez que le mode avion est coupé.', 'Si le Wi-Fi est déjà activé, coupez-le pour essayer avec les données mobiles.', DIAG_PANEL] }),
+  srv: () => ({ k: 'x', s: 'Il ne répond pas', t: 'Internet marche, mais le serveur de liaison ne répond pas.', todo: ['Attendez quelques minutes, puis recommencez.', 'Si vous êtes en Wi-Fi, coupez-le pour essayer avec les données mobiles.', DIAG_PANEL, DIAG_CALL] }),
+  auth: () => ({ k: 'x', s: 'Il refuse le code de connexion', t: 'Le code de connexion n\'est plus accepté.', todo: ['Prévenez la personne qui a installé l\'application : il faut un nouveau code.', DIAG_PANEL] }),
+  topic: () => ({ k: 'x', s: 'Il refuse le nom du boîtier', t: 'Le nom du boîtier n\'est pas accepté par le serveur.', todo: [`Prévenez la personne qui a installé l'application : le nom « ${CFG.base} » doit être le même partout, majuscules comprises.`, DIAG_PANEL] }),
+  box: () => ({ k: 'x', s: 'Il ne répond pas', t: 'Le boîtier du poêle n\'est plus en ligne.', todo: ['Regardez si le poêle est branché et si son écran est allumé.', 'Regardez si la box Internet de la maison est allumée.', 'Si tout vient d\'être rallumé, attendez 3 minutes, puis recommencez.', DIAG_CALL] }),
+  never: () => ({ k: 'x', s: 'Jamais vu en ligne', t: 'Aucun boîtier ne s\'est annoncé sur le serveur.', todo: ['Regardez si le poêle est branché et si la box Internet de la maison est allumée.', `Prévenez la personne qui a installé l'application : le boîtier n'est pas encore relié au serveur, ou il n'utilise pas le nom « ${CFG.base} ».`] }),
+  stove: () => ({ k: 'x', s: 'Le poêle ne répond pas au boîtier', t: 'Le boîtier est en ligne, mais le poêle ne lui répond pas.', todo: ['Regardez si l\'écran du poêle est allumé.', 'Vérifiez que le câble entre le petit boîtier et le poêle est bien enfoncé.', DIAG_PANEL, DIAG_CALL] }),
+  alarm: (s) => ({ k: 'x', s: `${STATUS_TEXT[s] || 'Alarme'} (code ${s})`, t: `Le poêle signale : ${(STATUS_TEXT[s] || 'une alarme').replace(/^./, (c) => c.toLowerCase())}.`, todo: [ALARM_HELP[s] || 'Le poêle s\'est mis en sécurité. Vérifiez-le, puis réinitialisez l\'alarme.'], act: ['reset', alarmFaq(s) && 'faq'] }),
+  past: (l) => ({ k: 'w', s: 'Aucune en ce moment', t: 'Tout fonctionne, mais le poêle a eu un souci ces dernières 24 heures.', list: l }),
+  probe: (v) => ({ k: 'w', s: v === null ? 'Température de la pièce inconnue' : `Température de la pièce : ${fr(v, 1)} °C`, t: 'La température de la pièce paraît fausse.', todo: ['La sonde du poêle est peut-être débranchée ou abîmée.', DIAG_CALL] }),
+  clock: (m) => ({ k: 'w', s: `L'heure du poêle est fausse de ${ago(m * 60000)}`, t: 'L\'heure du poêle est fausse.', todo: ['La programmation peut se déclencher au mauvais moment.'], act: ['clock'] }),
+  wifi: () => ({ k: 'w', s: 'En ligne, mais Wi-Fi faible', t: 'Le boîtier du poêle capte mal le Wi-Fi.', todo: ['Rapprochez la box du poêle, ou ajoutez un répéteur Wi-Fi, si des coupures reviennent.'] }),
+};
+const clockGap = () => { const d = S.d.STOVE_DATETIME ? new Date(String(S.d.STOVE_DATETIME).replace(' ', 'T')) : null; return d && !isNaN(d) && S.timeAt ? Math.round(Math.abs(d - S.timeAt) / 60000) : null; };
+const boxRssi = () => num((S.sys.WiFi || {}).rssi) ?? num(String(stdt().WPWR || '').replace(/[^-\d]/g, ''));
+
+async function runDiag() {
+  const id = ++DIAG.run, demo = CFG.mode === 'demo', live = () => id === DIAG.run, link = LINK;
+  Object.assign(DIAG, { busy: true, rows: DIAG_STEPS.map(() => ({ k: '', s: '' })), finds: [], last: null, sum: '' });
+  let i = -1;
+  const step = () => { i++; DIAG.rows[i] = { k: 'run', s: 'Vérification…' }; drawDiag(); return sleep(350); }; // assez lent pour être lu
+  const good = (s) => { DIAG.rows[i] = { k: 'ok', s }; };
+  const found = (f, row = i) => { DIAG.finds.push(f); DIAG.rows[row] = { k: f.k, s: f.s }; };
+  const end = () => {
+    if (!live()) return;
+    DIAG.busy = false; DIAG.last = Date.now();
+    const x = DIAG.finds.filter((f) => f.k === 'x');
+    DIAG.sum = (x.length ? x : DIAG.finds).map((f) => f.t).join(' ') || 'Tout fonctionne.';
+    drawDiag();
+  };
+  const q = { quiet: true };
+
+  await step();
+  if (!demo && S.broker !== 'online' && !S.topicErr && !(await hasInternet()) && S.broker !== 'online') { if (live()) found(DIAG_FIND.net()); return end(); }
+  if (!live()) return;
+  good('Il fonctionne');
+
+  await step();
+  await diagWait(() => !live() || S.broker === 'online' || S.authErr || S.topicErr, 15000);
+  if (!live()) return;
+  if (S.broker !== 'online') { found(S.topicErr ? DIAG_FIND.topic() : S.authErr ? DIAG_FIND.auth() : DIAG_FIND.srv()); return end(); }
+  good('Il répond, accès accepté');
+
+  await step();
+  await diagWait(() => !live() || S.module !== null || demo, 6000);
+  if (!live()) return;
+  if (S.module === '0') { found(DIAG_FIND.box()); return end(); }
+  // On interroge vraiment le poêle : après une coupure de courant, le serveur croit encore le boîtier en ligne pendant une à deux minutes
+  let r = null;
+  for (let n = 0; n < 2 && !r && live(); n++) r = await cmd('GET STAT', null, { ...q, timeout: 8000 }).catch(() => null);
+  if (!live()) return;
+  if (LINK !== link || !LINK.connected) { found(DIAG_FIND.srv(), 1); DIAG.rows[2] = { k: '', s: '' }; return end(); }
+  if (!r || S.module === '0') { found(S.module === null ? DIAG_FIND.never() : DIAG_FIND.box()); return end(); }
+  const rssi = boxRssi();
+  if (rssi && rssi < -78) found(DIAG_FIND.wifi()); else good(rssi ? `En ligne, signal Wi-Fi ${rssi >= -67 ? 'bon' : 'moyen'}` : 'En ligne');
+
+  await step();
+  const s = r.SUCCESS && r.DATA ? num(r.DATA.STATUS) : null;
+  if (s === null) { found(DIAG_FIND.stove()); return end(); }
+  good('Le poêle a répondu');
+
+  await step();
+  for (const c of ['GET ALLS', 'GET CNTR', 'GET TIME']) if (live()) await cmd(c, null, { ...q, timeout: 8000 }).catch(() => {});
+  if (!live()) return;
+  journalTick();
+  const past = errorLines().filter((l) => /raté|surchauffe|\(code \d+\)/.test(l)).slice(-4);
+  if (s >= 239) found(DIAG_FIND.alarm(s)); else if (past.length) found(DIAG_FIND.past(past)); else good('Aucune');
+
+  await step();
+  if (!live()) return;
+  const cur = num(S.d[roomProbe()]), gap = clockGap();
+  good(`Pièce ${cur === null ? '?' : fr(cur, 1)} °C${gap === null ? '' : ', heure juste'}`);
+  if (cur === null || cur < -10 || cur > 60) found(DIAG_FIND.probe(cur));
+  if (gap !== null && gap > 5) found(DIAG_FIND.clock(gap));
+  end();
+}
+
+const DIAG_ACT = { reset: 'Réinitialiser l\'alarme', faq: 'Que faire ?', clock: 'Mettre le poêle à l\'heure' };
+function drawDiag() {
+  if ($('diagSheet').classList.contains('hidden')) return;
+  const F = [...DIAG.finds].sort((a, b) => (a.k === 'x' ? 0 : 1) - (b.k === 'x' ? 0 : 1)), s = status();
+  $('diagDemo').classList.toggle('hidden', CFG.mode !== 'demo');
+  $('diagHead').innerHTML = DIAG.busy ? '<div class="diagres run">Vérification en cours… Cela peut prendre 30 secondes.</div>'
+    : F.length ? F.map((f) => `<div class="diagres ${f.k}">${esc(f.t)}</div>`
+      + (f.todo ? (f.todo.length > 1 ? `<ol class="diagtodo">${f.todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p class="diagtodo">${esc(f.todo[0])}</p>`) : '')
+      + (f.list ? `<ul class="diagtodo">${f.list.map((t) => `<li>${esc(t.replace(/^- /, ''))}</li>`).join('')}</ul>` : '')
+      + (f.act || []).filter(Boolean).map((a) => `<button class="btn wide${a === 'faq' ? ' secondary' : ''}" type="button" data-diag="${a}">${DIAG_ACT[a]}</button>`).join('')).join('')
+      : `<div class="diagres ok">Tout fonctionne.</div><p class="diagtodo">${s === null ? '' : `État du poêle : ${esc((STATUS_TEXT[s] || 'code ' + s).toLowerCase())}. `}Si quelque chose vous gêne quand même, cherchez-le dans la liste de l'onglet Aide, ou appelez à l'aide.</p>`;
+  $('diagRows').innerHTML = DIAG_STEPS.map((n, i) => {
+    const r = DIAG.rows[i] || { k: '', s: '' };
+    return `<li class="${r.k || 'no'}"><i aria-hidden="true">${{ ok: '✓', x: '!', w: '!' }[r.k] || ''}</i><span>${n}<small>${esc(r.s || (DIAG.busy ? 'En attente' : 'Pas vérifié'))}</small></span></li>`;
+  }).join('');
+  $('diagAgain').disabled = DIAG.busy;
+  $('diagCall').classList.toggle('hidden', DIAG.busy); // seule entrée vers l'appel à l'aide : le diagnostic est toujours fait avant
+}
+function openDiag() { $('diagSheet').classList.remove('hidden'); $('diagSheet').firstElementChild.scrollTop = 0; runDiag(); }
+function closeDiag() { DIAG.run++; if (DIAG.busy) { DIAG.busy = false; DIAG.last = null; } $('diagSheet').classList.add('hidden'); }
+$('diagBtn').onclick = $('splashDiag').onclick = $('diagAgain').onclick = openDiag;
+$('diagClose').onclick = closeDiag;
+$('diagCall').onclick = () => { closeDiag(); openHelpSheet(); };
+$('diagHead').onclick = async (e) => {
+  const b = e.target.closest('[data-diag]'); if (!b) return;
+  const a = b.dataset.diag;
+  if (a === 'faq') { const f = alarmFaq(status()); closeDiag(); if (f) openFaq(f); return; }
+  if (a === 'clock') await $('syncClock').onclick();
+  if (a === 'reset') {
+    if (!canWrite() || !(await confirmBox('🚨', 'Réinitialiser l\'alarme ? Le poêle restera éteint, vous pourrez le rallumer ensuite.'))) return;
+    if (!(await cmd('CMD OFF', 'Alarme réinitialisée', { confirmed: true }).catch(() => null))) return;
+    await sleep(2500);
+  }
+  if (!$('diagSheet').classList.contains('hidden')) openDiag();
+};
+
+/* =========================================================================
  * Écran de chargement : l'application ne s'ouvre qu'une fois les infos du poêle lues
  * ========================================================================= */
 const SPLASH_STEPS = [
@@ -2165,6 +2314,138 @@ function splashCheck() {
 }
 $('splashRetry').onclick = () => { startLink(); splashStart(); };
 $('splashConn').onclick = () => showSetup();
+
+/* =========================================================================
+ * Bilan complet : une fois après la première connexion (ou si elle échoue), puis à la demande dans les réglages avancés.
+ * Il ne fait que lire. Le texte est nettoyé (ni jeton, ni nom, ni numéro, ni adresse) et ne part que si la personne l'envoie elle-même.
+ * ========================================================================= */
+const BILAN = { busy: false, sms: '', full: '', seen: false };
+const BILAN_CMDS = ['GET STDT', 'GET STAT', 'GET ALLS', 'GET CNTR', 'GET DPRS', 'GET TIME', 'GET CHRD', 'WPC ALLS'];
+// Réponses du poêle et du module : seules ces valeurs sont reprises
+const BILAN_STDT = ['MOD', 'VER', 'CORE', 'FWDATE', 'STOVETYPE', 'FLUID', 'UICONFIG', 'MAINTPROBE', 'FAN2TYPE', 'FAN2MODE', 'FANLMINMAX', 'SPLMIN', 'SPLMAX', 'CHRSTATUS', 'PSENSTYPE', 'PELLETTYPE', 'BLEMBMODE', 'AUTONOMYTYPE', 'NOMINALPWR'];
+const BILAN_D = [['STATUS', 'LSTATUS', 'FSTATUS', 'EFLAGS', 'IN', 'OUT'], ['SETP', 'PWR', 'F2L', 'F1V', 'F1RPM', 'F2V', 'FDR', 'DP', 'DPT'], ['T1', 'T2', 'T3', 'T4', 'T5'], ['BECO', 'SECO', 'CHRSTATUS', 'CHRON', 'CHRSRC', 'CLOCKSRC', 'SLNT'], ['IGN', 'IGNERRORS', 'OVERTMPERRORS', 'PQT', 'POWERTIME', 'HEATTIME', 'SERVICETIME', 'ONTIME']];
+
+/* Dernier filtre avant l'affichage : tout ce qui pourrait identifier quelqu'un est remplacé */
+function bilanClean(t) {
+  const st = stdt(), w = S.sys.WiFi || {};
+  const secrets = [CFG.pass, CFG.user, HELPER.name, HELPER.phone, st.SN, st.WSSID, st.LABEL, w.ssid, w.SSID].map((x) => String(x || '').trim()).filter((x) => x.length > 2);
+  for (const x of secrets.sort((a, b) => b.length - a.length)) if (x.toLowerCase() !== 'wpalacontrol' && x !== CFG.base) t = t.split(x).join('[masqué]');
+  return t.replace(/setup=[\w-]+/g, 'setup=[masqué]').replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, '[masqué]').replace(/\b(?!127\.0\.0\.1\b)\d{1,3}(?:\.\d{1,3}){3}\b/g, '[masqué]')
+    .replace(/\b[A-Za-z0-9]{40,}\b/g, '[masqué]').replace(/\bLT\d{6,}\b/g, '[masqué]').replace(/[\w.+-]+@[\w-]+\.\w+/g, '[masqué]').replace(/(?:\+|\b)\d{10,15}\b/g, '[masqué]');
+}
+const bilanRow = (o, keys) => keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== '').map((k) => `${k}=${Array.isArray(o[k]) ? o[k].join('/') : o[k]}`).join(' ');
+
+function bilanText(calls, full) {
+  const l = [], d = S.d, core = S.sys.Core || {}, ua = navigator.userAgent, m = (re) => (ua.match(re) || [])[1] || '?', demo = CFG.mode === 'demo', up = APK && APK.updateInfo ? updInfo() : {};
+  if (demo) l.push('ESSAI : poêle simulé, valeurs inventées');
+  l.push('Claude, voici le bilan de l\'appli Mon Poêle après installation. Dis-moi ce qui ne va pas et ce qu\'il faut corriger.', '');
+  let apk = ''; try { apk = APK ? APK.version() : ''; } catch { /* rien */ }
+  l.push(`BILAN ${dhm(Date.now())}`, `Appli ${up.name || APP_VERSION || '?'} no ${up.build ?? '?'}, APK ${apk || 'aucun'}, mise à jour ${up.state || '?'}${up.error ? ' ' + up.error : ''}`);
+  const nc = navigator.connection || {};
+  l.push(`Android ${m(/Android ([\d.]+)/)}, Chrome ${m(/Chrome\/(\d+)/)}, ${m(/Android [\d.]+; ([^;)]+?)(?: Build|;|\))/)}, écran ${innerWidth}x${innerHeight}, réseau ${nc.type || nc.effectiveType || '?'}`);
+  l.push('', 'ÉTAPES');
+  DIAG_STEPS.forEach((n, i) => { const r = DIAG.rows[i] || {}; l.push(`${i + 1} ${{ ok: 'OK', x: 'ERREUR', w: 'ATTENTION' }[r.k] || 'non vérifié'} ${n} : ${r.s || '-'}`); });
+  l.push('Conclusion : ' + (DIAG.sum || 'interrompu'));
+  l.push('', 'LIAISON');
+  let host = '?'; try { host = new URL(CFG.url).host; } catch { /* adresse illisible */ }
+  l.push(`Serveur ${host === 'mqtt.flespi.io' ? 'flespi' : 'autre que flespi'}, jeton de ${Math.max(String(CFG.user || '').length, String(CFG.pass || '').length)} caractères, nom ${CFG.base}`);
+  l.push(`Etat ${S.broker}${S.authErr ? ' accès refusé' : ''}${S.topicErr ? ' nom refusé' : ''}, module ${S.module ?? 'jamais vu'}${S.brokerErr ? ', ' + S.brokerErr : ''}`);
+  if (NETLOG.length) l.push('Suivi ' + NETLOG.slice(full ? -20 : -6).join(', '));
+  l.push(`Module ${core.version || '?'}, Wi-Fi ${boxRssi() ?? '?'} dBm, allumé depuis ${J.boot ? ago(Date.now() - J.boot) : '?'}`);
+  l.push('Demandes ' + (calls.length ? calls.map((c) => `${c.c} ${c.ok ? c.ms : c.e}`).join(', ') : 'aucune, boîtier non joint'));
+  if (full || S.stdt || num(d.STATUS) !== null) {
+    l.push('', 'POÊLE', bilanRow(stdt(), BILAN_STDT));
+    for (const g of BILAN_D) l.push(bilanRow(d, g));
+    const gap = clockGap(); if (gap !== null) l.push(`Heure décalée de ${gap} min`);
+    l.push(`Pièce lue sur ${roomProbe()}, minuteur ${d.TIMER ? 'oui' : 'non'}`);
+  }
+  const er = errorLines().slice(-5);
+  l.push('', 'ERREURS 24 H', ...(er.length ? er : ['Aucune']), 'Erreurs de l\'appli : ' + (JSERR.length ? JSERR.join(' ; ') : 'aucune'));
+  if (full) {
+    const keep = new Set([...BILAN_STDT, ...BILAN_D.flat(), 'STOVE_DATETIME', 'STOVE_WDAY', 'DP_TARGET', 'DP_PRESS', 'TIMER', 'PSENSTSH', 'PSENSLMAX', 'PSENSLMIN', 'PSENSLTSH', 'PSENSLEVEL', 'APLTS', 'APLWDAY', 'FANLMINMAX']);
+    l.push('', 'RÉPONSES BRUTES');
+    for (const c of calls) l.push(`${c.c} : ${c.r ? JSON.stringify({ ok: !!c.r.SUCCESS, info: { RSP: (c.r.INFO || {}).RSP, MSG: (c.r.INFO || {}).MSG }, data: Object.fromEntries(Object.entries(c.r.DATA || {}).filter(([k]) => keep.has(k) || /^[DP]\d$/.test(k))), autres: Object.keys(c.r.DATA || {}).filter((k) => !keep.has(k) && !/^[DP]\d$/.test(k)) }) : c.e}`);
+    l.push('Navigateur : ' + ua);
+  }
+  const t = bilanClean(l.filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n'));
+  return full ? t : smsText(t);
+}
+
+async function runBilan() {
+  if (BILAN.busy) return;
+  BILAN.busy = true; BILAN.sms = BILAN.full = ''; drawBilan();
+  const calls = [];
+  try {
+    await runDiag();
+    let lost = 0;
+    for (const c of BILAN_CMDS) {
+      if (lost > 1 || !LINK || !LINK.connected || (DIAG.rows[2] || {}).k === 'x') break; // le boîtier ne répond pas : inutile d'attendre à chaque demande
+      const t = Date.now();
+      try { const r = await cmd(c, null, { quiet: true, timeout: 7000 }); calls.push({ c, r, ok: !!(r && r.SUCCESS), ms: (Date.now() - t) + 'ms', e: `ERREUR ${((r || {}).INFO || {}).MSG || ''}`.trim() }); lost = 0; }
+      catch (e) { calls.push({ c, ok: false, e: e.message === 'timeout' ? 'SANS RÉPONSE' : 'COUPÉ' }); lost++; }
+    }
+    BILAN.sms = bilanText(calls, false); BILAN.full = bilanText(calls, true);
+  } catch (e) { BILAN.sms = BILAN.full = bilanClean(`Claude, le bilan de l'appli Mon Poêle a échoué : ${e && e.message}`); }
+  BILAN.busy = false; drawBilan();
+}
+const smsParts = (t) => { const n = t.length + (t.match(/[{}[\]|~^\\€]/g) || []).length; return n <= 160 ? 1 : Math.ceil(n / 153); };
+function drawBilan() {
+  const b = BILAN.busy, bad = DIAG.finds.length;
+  $('bilanState').className = 'diagres ' + (b ? 'run' : bad ? 'w' : 'ok');
+  $('bilanState').textContent = b ? 'Bilan en cours… Cela peut prendre une minute.' : bad ? DIAG.sum : 'Tout fonctionne.';
+  $('bilanDone').classList.toggle('hidden', b);
+  $('bilanText').textContent = BILAN.sms;
+  $('bilanSize').textContent = b ? '' : `Environ ${smsParts(BILAN.sms)} SMS. Relisez-le si vous voulez : il ne contient ni code de connexion, ni nom, ni numéro.`;
+  $('bilanShare').classList.toggle('hidden', !(APK && APK.share));
+}
+function openBilan() { $('bilanSheet').classList.remove('hidden'); $('bilanSheet').firstElementChild.scrollTop = 0; runBilan(); }
+$('bilanBtn').onclick = $('splashBilan').onclick = $('bilanAgain').onclick = openBilan;
+$('bilanClose').onclick = () => $('bilanSheet').classList.add('hidden');
+$('bilanSms').onclick = (e) => {
+  const p = cleanPhone($('bilanPhone').value);
+  if (!phoneOk(p)) { e.preventDefault(); toast('Entrez d\'abord votre numéro de téléphone.', true); $('bilanPhone').focus(); return; }
+  $('bilanSms').href = `sms:${p}${/iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(BILAN.sms)}`;
+};
+$('bilanShare').onclick = () => APK.share(BILAN.full);
+$('bilanCopy').onclick = async () => {
+  try { if (APK && APK.copy) APK.copy(BILAN.full); else await navigator.clipboard.writeText(BILAN.full); toast('✓ Texte copié'); } catch { toast('La copie n\'a pas marché.', true); }
+};
+/* Une seule fois par téléphone, dès que le poêle est lu. Si la première connexion échoue : une fois par ouverture, jusqu'à ce qu'elle réussisse. */
+const bilanTimer = setInterval(() => {
+  let done; try { done = localStorage.getItem('monpoele.bilan'); } catch { done = '1'; }
+  if (done) return clearInterval(bilanTimer);
+  if (CFG.mode !== 'mqtt' || document.hidden || document.querySelector('.overlay:not(.hidden)')) return;
+  const open = $('splash').classList.contains('hidden');
+  if (open && dataReady() && Date.now() - SPLASH.t0 > 4000) { try { localStorage.setItem('monpoele.bilan', '1'); } catch { /* stockage indisponible */ } clearInterval(bilanTimer); openBilan(); }
+  else if (!open && $('splash').classList.contains('failed') && Date.now() - SPLASH.t0 >= SPLASH_FAIL && !BILAN.seen) { BILAN.seen = true; openBilan(); }
+}, 1000);
+
+/* =========================================================================
+ * Nouveautés : une fenêtre courte, une seule fois après chaque mise à jour. À compléter à chaque version (tests/verifier.sh le contrôle) :
+ * numéro de version : 1 à 3 phrases simples, 100 signes au plus chacune, pour quelqu'un qui n'est pas technicien.
+ * ========================================================================= */
+const NEWS = {
+  15: ['Après chaque mise à jour, cette fenêtre vous dira ce qui a changé.', 'Un bilan complet de l\'installation peut être envoyé par SMS (dans les réglages avancés).'],
+};
+const NEWS_LAST = Math.max(...Object.keys(NEWS).map(Number));
+function newsLines(seen) { return Object.keys(NEWS).map(Number).filter((b) => b > seen).sort((a, b) => b - a).flatMap((b) => NEWS[b]).slice(0, 4); }
+$('newsClose').onclick = () => $('newsSheet').classList.add('hidden');
+(function setupNews() {
+  const get = () => { try { return localStorage.getItem('monpoele.vu'); } catch { return String(NEWS_LAST); } };
+  const put = () => { try { localStorage.setItem('monpoele.vu', String(NEWS_LAST)); } catch { /* stockage indisponible */ } };
+  const seen = get();
+  if (seen === null && CFG.mode !== 'mqtt') return put(); // première installation : rien n'est nouveau
+  const lines = newsLines(Number(seen) || 0);
+  if (!lines.length) return;
+  const t = setInterval(() => {
+    // Après le bilan, jamais par-dessus une autre fenêtre, une alarme ou une panne
+    if (CFG.mode !== 'mqtt' || document.hidden || document.querySelector('.overlay:not(.hidden)') || !$('splash').classList.contains('hidden') || !dataReady() || isAlarm() || connState().cls !== 'ok' || dialDrag || sendTimer) return;
+    try { if (!localStorage.getItem('monpoele.bilan')) return; } catch { /* stockage indisponible */ }
+    clearInterval(t); put();
+    $('newsList').innerHTML = lines.map((x) => `<li>${esc(x)}</li>`).join('');
+    $('newsSheet').classList.remove('hidden');
+  }, 1200);
+})();
 
 /* =========================================================================
  * Démarrage

@@ -21,7 +21,7 @@ async function bench(o) {
     const c = p.payload.toString(); sent.push(c);
     const ok = (d) => pub('result', { INFO: { CMD: c, RSP: 'OK' }, SUCCESS: true, DATA: d }), k = c.split(' ').slice(0, 2).join(' ');
     if (o.noStove && k !== 'WPC ALLS') return pub('result', { INFO: { CMD: c, RSP: 'TIMEOUT', MSG: 'Stove communication failed' }, SUCCESS: false, DATA: { NODATA: true } });
-    if (k === 'GET STDT') return ok({ STOVETYPE: 1, MAINTPROBE: 0, FAN2TYPE: 2, FAN2MODE: 2, SPLMIN: 7, UICONFIG: 1, MOD: 5, VER: 13 });
+    if (k === 'GET STDT') return ok({ SN: 'LT' + '1234'.repeat(3), WSSID: 'Box-Dupont', WMAC: '84:F3:EB:01:02:03', WADR: '10.0.' + '0.12', LABEL: 'chez-dupont', WPWR: '-60 dBm', STOVETYPE: 1, MAINTPROBE: 0, FAN2TYPE: 2, FAN2MODE: 2, SPLMIN: 7, UICONFIG: 1, MOD: 5, VER: 13 });
     if (k === 'GET ALLS') return ok(all());
     if (k === 'GET STAT') return ok({ STATUS: o.status ?? 6, LSTATUS: 6, FSTATUS: 0 });
     if (k === 'GET CNTR') return ok({ IGN: 40, IGNERRORS: o.ignErr ?? 1, OVERTMPERRORS: 0 });
@@ -45,6 +45,7 @@ async function bench(o) {
     await p.addInitScript(([url, j]) => {
       if (localStorage.getItem('monpoele.cfg')) return;
       localStorage.setItem('monpoele.cfg', JSON.stringify({ mode: 'mqtt', url, user: '', pass: 'x', base: 'WpalaControl' }));
+      localStorage.setItem('monpoele.bilan', '1'); localStorage.setItem('monpoele.vu', '99999'); // bilan et nouveautés ont leurs propres essais, plus bas
       localStorage.setItem('monpoele.aide', JSON.stringify({ name: 'Test', phone: '0000000000' }));
       if (j) localStorage.setItem('monpoele.journal', JSON.stringify({ scope: url + '|WpalaControl', ev: [], cnt: [{ t: Date.now() - 36e5 * 9, u: Date.now() - 36e5 * 3, i: 1, o: 0 }], boot: 0 }));
     }, [B.url, !!more.journal]);
@@ -79,7 +80,57 @@ async function bench(o) {
     }
     await cx.close(); B.end();
   }
+  // Premier lancement : le bilan s'ouvre seul, ne contient rien de privé, ne modifie rien et ne revient pas
+  async function bilan(name, o, want, fail) {
+    if (process.env.SEUL && !new RegExp(process.env.SEUL).test(name)) return;
+    const B = await bench(o), cx = await br.newContext({ viewport: { width: fail ? 320 : 390, height: 844 }, colorScheme: fail ? 'dark' : 'light' }), p = await cx.newPage(), T = 'Zz9' + 'x'.repeat(61);
+    p.on('pageerror', (e) => errs.push(name + ' : ' + e.message));
+    await cx.route(/githubusercontent|gstatic/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+    await p.addInitScript(() => { localStorage.setItem('monpoele.aide', JSON.stringify({ name: 'Zebulon', phone: '06' + '7'.repeat(8) })); window.MonPoeleAndroid = { version: () => 'test', updateInfo: () => '{"build":1,"name":"t","state":"ok"}', storeAll: () => '{}', storeSet() {}, storeRemove() {}, bootOk() {}, copy: (t) => { window.__copie = t; }, share: (t) => { window.__part = t; } }; });
+    await p.goto(URL0 + 'index.html'); await p.fill('#s_url', B.url); await p.fill('#s_user', T); await p.click('#s_save');
+    if (await p.isVisible('#confirm')) await p.click('#confirmYes');
+    await p.waitForSelector('#bilanSheet:not(.hidden)', { timeout: 45000 }); ok(name, true, 'le bilan s\'ouvre tout seul');
+    await p.waitForFunction(() => !BILAN.busy && BILAN.sms, null, { timeout: 60000 });
+    const sms = await p.evaluate(() => BILAN.sms), full = await p.evaluate(() => BILAN.full);
+    if (process.env.SHOTS) { await p.screenshot({ path: `${process.env.SHOTS}/b-${fail ? 'ko' : 'ok'}.png` }); require('fs').writeFileSync(`${process.env.SHOTS}/b-${fail ? 'ko' : 'ok'}.txt`, sms + '\n\n=======\n' + full); }
+    for (const w of want) ok(name, sms.includes(w) && full.includes(w), 'contient « ' + w + ' »');
+    for (const x of [T, 'Zebulon', '7'.repeat(8), 'LT1234', 'Dupont', 'dupont', '84:F3', '10.0.' + '0.12']) ok(name, !sms.includes(x) && !full.includes(x), 'ne contient pas ' + x.slice(0, 10));
+    ok(name, sms.length < 2300, `longueur du SMS : ${sms.length} caractères, ${await p.evaluate(() => smsParts(BILAN.sms))} parties`);
+    ok(name, !B.sent.some((c) => /^(SET|CMD|WPC (TM|CH|CJ)WR)/.test(c)), 'ne modifie rien');
+    ok(name, await p.evaluate(() => { const s = document.querySelector('#bilanSheet .sheet'); return s.scrollWidth <= s.clientWidth; }), 'rien ne dépasse');
+    await p.evaluate(() => document.addEventListener('click', (e) => { const a = e.target.closest('#bilanSms'); if (a) { window.__sms = e.defaultPrevented ? '' : a.href; e.preventDefault(); } }));
+    await p.click('#bilanSms'); ok(name, (await p.evaluate(() => window.__sms)) === '', 'sans numéro : pas de SMS');
+    await p.fill('#bilanPhone', '06 ' + '00 '.repeat(4)); await p.click('#bilanSms');
+    ok(name, decodeURIComponent(await p.evaluate(() => window.__sms)) === 'sms:06' + '0'.repeat(8) + '?body=' + sms, 'SMS préparé pour ce numéro');
+    await p.click('#bilanCopy'); await p.click('#bilanShare'); ok(name, await p.evaluate(() => window.__copie === BILAN.full && window.__part === BILAN.full), 'copier et partager');
+    ok(name, await p.evaluate(() => monpoeleBack() && document.getElementById('bilanSheet').classList.contains('hidden')), 'bouton retour');
+    if (fail) { ok(name, await p.isVisible('#splashBilan'), 'relance possible depuis l\'écran d\'échec'); await p.waitForTimeout(2500); ok(name, !(await p.isVisible('#bilanSheet')), 'ne revient pas tout seul'); }
+    else {
+      await p.reload(); await p.waitForSelector('#splash.hidden', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(6000); ok(name, !(await p.isVisible('#bilanSheet')), 'ne revient pas au lancement suivant'); ok(name, !(await p.isVisible('#newsSheet')), 'première installation : pas de fenêtre Nouveautés');
+      await p.click('.tabbtn[data-tab="adv"]'); await p.click('#advUnlock'); await p.click('#confirmYes'); await p.click('#bilanBtn'); ok(name, await p.isVisible('#bilanSheet'), 'relance depuis les réglages avancés');
+    }
+    await cx.close(); B.end();
+  }
+  // Nouveautés : une seule fois après une mise à jour, après le bilan, jamais pendant une alarme
+  async function news() {
+    const name = 'nouveautés'; if (process.env.SEUL && !new RegExp(process.env.SEUL).test(name)) return;
+    const o = { status: 253 }, B = await bench(o), cx = await br.newContext({ viewport: { width: 320, height: 640 } }), p = await cx.newPage(), vis = () => p.isVisible('#newsSheet');
+    p.on('pageerror', (e) => errs.push(name + ' : ' + e.message));
+    await cx.route(/githubusercontent|gstatic/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+    await p.addInitScript((url) => { if (!localStorage.getItem('monpoele.cfg')) localStorage.setItem('monpoele.cfg', JSON.stringify({ mode: 'mqtt', url, user: '', pass: 'x', base: 'WpalaControl' })); }, B.url);
+    await p.goto(URL0 + 'index.html'); await p.waitForSelector('#bilanSheet:not(.hidden)', { timeout: 20000 }); ok(name, !(await vis()), 'le bilan passe d\'abord');
+    await p.waitForFunction(() => !BILAN.busy, null, { timeout: 40000 }); await p.click('#bilanClose'); await p.waitForTimeout(3000); ok(name, !(await vis()), 'pas pendant une alarme');
+    o.status = 6; await p.waitForSelector('#newsSheet:not(.hidden)', { timeout: 20000 }); const n = await p.locator('#newsList li').count(); ok(name, n >= 1 && n <= 4, `${n} phrases`);
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/n.png' });
+    await p.click('#newsClose'); ok(name, !(await vis()), 'se ferme'); await p.reload(); await p.waitForSelector('#splash.hidden', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(4000); ok(name, !(await vis()), 'une seule fois');
+    await p.evaluate(() => localStorage.setItem('monpoele.vu', String(NEWS_LAST - 1))); await p.reload(); await p.waitForSelector('#newsSheet:not(.hidden)', { timeout: 20000 }); ok(name, true, 'revient après la mise à jour suivante');
+    ok(name, await p.evaluate(() => monpoeleBack() && document.getElementById('newsSheet').classList.contains('hidden')), 'bouton retour');
+    await cx.close(); B.end();
+  }
   await Promise.all([
+    news(),
+    bilan('bilan, poêle connecté', {}, ['Tout fonctionne', '1 OK Internet', 'STATUS=6', 'jeton de 64', 'GET ALLS'], false),
+    bilan('bilan, boîtier hors ligne', { connected: '0', mute: 1 }, ['3 ERREUR', 'module 0'], true),
     run('tout va bien', {}, ['Tout fonctionne', 'en chauffe']),
     run('petit écran sombre', { status: 0 }, ['Tout fonctionne', 'éteint'], { w: 320 }),
     run('jeton refusé', { auth: 1 }, ['code de connexion n\'est plus accepté']),
