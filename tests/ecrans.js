@@ -26,9 +26,12 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
       const w = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       ok(w <= 1, `écran ${t} : rien ne dépasse en largeur`);
     }
-    await p.click('.tabbtn[data-tab="help"]'); await p.click('#diagBtn');
+    await p.click('.tabbtn[data-tab="help"]');
+    ok(!(await p.isVisible('text=Appeler à l\'aide')), 'pas d\'appel à l\'aide avant le diagnostic'); await p.click('#diagBtn');
+    ok(!(await p.isVisible('#diagCall')), 'pas d\'appel à l\'aide pendant le diagnostic');
     await p.waitForFunction(() => !DIAG.busy && DIAG.last, null, { timeout: 40000 });
-    ok(/Tout fonctionne/.test(await p.textContent('#diagHead')), 'diagnostic'); await p.click('#diagClose');
+    ok(/Tout fonctionne/.test(await p.textContent('#diagHead')), 'diagnostic');
+    ok(await p.isVisible('#diagCall'), 'appel à l\'aide proposé après le diagnostic'); await p.click('#diagClose');
     ok(!(await p.isVisible('#diagSheet')), 'fermer le diagnostic'); await p.click('.tabbtn[data-tab="home"]');
     const before = await p.textContent('#targetValue');
     await p.click('#btnPlus');

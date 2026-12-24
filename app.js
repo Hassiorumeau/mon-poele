@@ -623,7 +623,7 @@ function renderConn() {
     html = `<b>🚨 ${esc(STATUS_TEXT[s] || 'Alarme ' + s)}</b><br>${esc(ALARM_HELP[s] || 'Le poêle s\'est mis en sécurité. Vérifiez-le, puis réinitialisez l\'alarme.')}`
       + '<br><button class="btn" id="resetAlarm">Réinitialiser l\'alarme</button>'
       + (alarmFaq(s) ? ` <button class="btn secondary" id="alarmHelp">❓ Que faire ?</button>` : '')
-      + (HELPER.phone ? ` <button class="btn secondary" id="alarmCall">📞 Appeler à l'aide</button>` : '');
+      + ' <button class="btn secondary" id="alarmDiag">🔍 Auto-diagnostic</button>';
   } else if (c.banner) {
     bcls = 'warnb';
     html = `${c.icon} <b>${esc(c.title)}.</b> ${esc(c.help)}`;
@@ -632,7 +632,7 @@ function renderConn() {
   if (b.dataset.html !== html) {
     b.innerHTML = html; b.dataset.html = html;
     if ($('alarmHelp')) $('alarmHelp').onclick = () => openFaq(alarmFaq(status()) || '');
-    if ($('alarmCall')) $('alarmCall').onclick = openHelpSheet;
+    if ($('alarmDiag')) $('alarmDiag').onclick = openDiag;
     const rb = $('resetAlarm');
     if (rb) rb.onclick = async () => {
       if (canWrite() && await confirmBox('🚨', 'Réinitialiser l\'alarme ? Le poêle restera éteint, vous pourrez le rallumer ensuite.')) {
@@ -891,7 +891,6 @@ async function openHelpSheet() {
   journalTick();
   if (!$('helpSheet').classList.contains('hidden')) fillHelpSheet();
 }
-$('askHelp').onclick = openHelpSheet;
 $('helpClose').onclick = () => $('helpSheet').classList.add('hidden');
 $('helpSheet').onclick = (e) => { if (e.target.id === 'helpSheet') $('helpSheet').classList.add('hidden'); };
 $('helperName').value = HELPER.name; $('helperPhone').value = HELPER.phone;
@@ -2229,13 +2228,13 @@ function drawDiag() {
       + (f.todo ? (f.todo.length > 1 ? `<ol class="diagtodo">${f.todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p class="diagtodo">${esc(f.todo[0])}</p>`) : '')
       + (f.list ? `<ul class="diagtodo">${f.list.map((t) => `<li>${esc(t.replace(/^- /, ''))}</li>`).join('')}</ul>` : '')
       + (f.act || []).filter(Boolean).map((a) => `<button class="btn wide${a === 'faq' ? ' secondary' : ''}" type="button" data-diag="${a}">${DIAG_ACT[a]}</button>`).join('')).join('')
-      : `<div class="diagres ok">Tout fonctionne.</div><p class="diagtodo">${s === null ? '' : `État du poêle : ${esc((STATUS_TEXT[s] || 'code ' + s).toLowerCase())}. `}Si quelque chose vous gêne quand même, cherchez-le dans la liste de l'onglet Aide.</p>`;
+      : `<div class="diagres ok">Tout fonctionne.</div><p class="diagtodo">${s === null ? '' : `État du poêle : ${esc((STATUS_TEXT[s] || 'code ' + s).toLowerCase())}. `}Si quelque chose vous gêne quand même, cherchez-le dans la liste de l'onglet Aide, ou appelez à l'aide.</p>`;
   $('diagRows').innerHTML = DIAG_STEPS.map((n, i) => {
     const r = DIAG.rows[i] || { k: '', s: '' };
     return `<li class="${r.k || 'no'}"><i aria-hidden="true">${{ ok: '✓', x: '!', w: '!' }[r.k] || ''}</i><span>${n}<small>${esc(r.s || (DIAG.busy ? 'En attente' : 'Pas vérifié'))}</small></span></li>`;
   }).join('');
   $('diagAgain').disabled = DIAG.busy;
-  $('diagCall').classList.toggle('hidden', DIAG.busy || !F.length || !phoneOk(HELPER.phone));
+  $('diagCall').classList.toggle('hidden', DIAG.busy); // seule entrée vers l'appel à l'aide : le diagnostic est toujours fait avant
 }
 function openDiag() { $('diagSheet').classList.remove('hidden'); $('diagSheet').firstElementChild.scrollTop = 0; runDiag(); }
 function closeDiag() { DIAG.run++; if (DIAG.busy) { DIAG.busy = false; DIAG.last = null; } $('diagSheet').classList.add('hidden'); }

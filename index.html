@@ -148,8 +148,7 @@
 
 <!-- ===== Aide ===== -->
 <section id="tab-help" class="tab">
-  <button id="askHelp" class="btn wide askhelp" type="button"><span aria-hidden="true">📞</span> Appeler à l'aide</button>
-  <button id="diagBtn" class="btn secondary wide askhelp" type="button"><span aria-hidden="true">🔍</span> Trouver la panne</button>
+  <button id="diagBtn" class="btn wide diagbig" type="button"><span class="diagico" aria-hidden="true">🔍</span><span>Auto-diagnostic<small>Un souci ? Je cherche la panne et je vous dis quoi faire.</small></span></button>
   <div class="card">
     <h2>🆘 J'ai besoin d'aide</h2>
     <p>Choisissez votre problème. Les solutions commencent toujours par ce que l'on peut faire <b>sans rien régler</b>.</p>
@@ -229,7 +228,7 @@
 
   <div class="card" id="helperCard">
     <h2>📞 Personne à prévenir</h2>
-    <p class="hint">Le bouton « Appeler à l'aide » lui prépare un SMS avec l'état du poêle. Le numéro reste sur ce téléphone.</p>
+    <p class="hint">Le bouton « Appeler à l'aide », proposé à la fin de l'auto-diagnostic, lui prépare un SMS avec l'état du poêle. Le numéro reste sur ce téléphone.</p>
     <div class="form">
       <label for="helperName">Prénom</label><input id="helperName" type="text" autocomplete="off" maxlength="30">
       <label for="helperPhone">Numéro de téléphone</label><input id="helperPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="06 …">
@@ -317,7 +316,7 @@
   <p id="splashHelp" class="splash-help"></p>
   <div id="splashActions" class="hidden">
     <button id="splashRetry" class="btn wide">🔄 Réessayer</button>
-    <button id="splashDiag" class="btn secondary wide" type="button">🔍 Trouver la panne</button>
+    <button id="splashDiag" class="btn secondary wide" type="button">🔍 Auto-diagnostic</button>
     <button id="splashConn" class="linkbtn">Modifier la connexion</button>
   </div>
 </div>
@@ -358,7 +357,7 @@
 <!-- ===== Auto-diagnostic ===== -->
 <div id="diagSheet" class="overlay hidden">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
-    <h2 id="diagTitle">🔍 Diagnostic</h2>
+    <h2 id="diagTitle">🔍 Auto-diagnostic</h2>
     <p id="diagDemo" class="hint hidden">Mode démo : le poêle est simulé.</p>
     <div id="diagHead" role="status" aria-live="polite"></div>
     <ul id="diagRows" class="diaglist"></ul>

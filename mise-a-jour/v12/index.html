@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon Poêle</title>
+<meta name="theme-color" content="#ff7a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Poêle">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Bandeau d'état ===== -->
+<header id="topbar">
+  <div class="brand"><span class="logo">🔥</span><span>Mon Poêle</span></div>
+  <button id="connPill" class="pill" aria-live="polite"><span class="dot"></span><span id="connText">Connexion…</span></button>
+</header>
+
+<div id="banner" class="banner hidden" role="alert"></div>
+
+<main>
+<!-- ===== Accueil : thermostat ===== -->
+<section id="tab-home" class="tab active">
+  <div class="card thermo-card">
+    <p id="homeSentence" class="sentence" aria-live="polite">Connexion au poêle…</p>
+    <div class="dial-wrap">
+      <svg id="dial" viewBox="0 0 220 220" aria-label="Thermostat">
+        <path id="arcTrack" class="arc-track" d=""/>
+        <path id="arcActive" class="arc-active" d=""/>
+        <path id="arcHit" class="arc-hit" d=""/>
+        <circle id="curMarker" class="cur-marker" r="4" cx="0" cy="0"/>
+        <circle id="handle" class="handle" r="13" cx="0" cy="0"/>
+      </svg>
+      <div id="dialStove"></div>
+    </div>
+    <div class="plusminus">
+      <button id="btnMinus" class="round-btn" aria-label="Baisser">−</button>
+      <div class="target"><span id="targetValue">--</span><span class="unit">°C</span></div>
+      <button id="btnPlus" class="round-btn" aria-label="Monter">+</button>
+    </div>
+    <div class="dial-foot">
+      <span id="actionLabel" class="action-label">—</span>
+      <span id="currentLabel" class="current">🌡️ <span id="currentValue">--</span> °C</span>
+      <div id="sendingLabel" class="sending hidden">Envoi…</div>
+    </div>
+    <div class="modes" role="group" aria-label="Marche / arrêt">
+      <button id="modeOff" class="mode-btn"><span class="mi"><svg class="ico-power" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></svg></span><span id="modeOffText">Éteindre</span></button>
+      <button id="modeHeat" class="mode-btn"><span class="mi" id="modeHeatIcon"></span><span id="modeHeatText">Allumer</span></button>
+    </div>
+  </div>
+
+  <div class="card auto-card" id="autoCard">
+    <h2><span class="ico-slot" data-ico="auto"></span> Automatique</h2>
+    <div id="autoLines"></div>
+  </div>
+
+  <div class="card" id="powerCard">
+    <h2>Force du feu</h2>
+    <div id="flames" class="flames" role="group" aria-label="Force du feu"></div>
+    <button class="chip autopwr hidden" id="powerAuto" type="button">Automatique</button>
+    <p class="hint" id="powerHint">Plus il y a de flammes, plus le poêle chauffe fort.</p>
+  </div>
+
+  <div class="card" id="fanCard">
+    <h2>Ventilation</h2>
+    <div id="fanChips" class="chips"></div>
+  </div>
+
+</section>
+
+<!-- ===== Programmes ===== -->
+<section id="tab-prog" class="tab">
+  <div class="card">
+    <h2>⏲️ Minuteur</h2>
+    <div id="timerActive" class="timer-active hidden">
+      <div id="timerText" class="big-text"></div>
+      <button id="timerCancel" class="btn secondary">Annuler le minuteur</button>
+    </div>
+    <p id="timerOld" class="hint hidden">Le minuteur demande une version plus récente du module WPala (mise à jour gratuite depuis sa page web).</p>
+    <div id="timerSet">
+      <p class="hint">Allumer le poêle dans…</p>
+      <div class="chips grid5" id="timerOn"></div>
+      <p class="hint">Éteindre le poêle dans…</p>
+      <div class="chips grid5" id="timerOff"></div>
+      <details class="sub">
+        <summary>À une heure précise</summary>
+        <div class="row">
+          <select id="timerAtAction"><option value="1">Allumer</option><option value="0">Éteindre</option></select>
+          <span>à</span>
+          <input type="time" id="timerAtTime" value="07:00">
+          <button id="timerAtGo" class="btn">OK</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📅 Programmation de la semaine</h2>
+    <label class="switch-row big">
+      <span>Programmation automatique</span>
+      <input type="checkbox" id="chronoSwitch"><span class="switch"></span>
+    </label>
+    <p class="hint" id="chronoInfo"></p>
+    <h3>Aujourd'hui</h3>
+    <div id="todayBar" class="daybar"></div>
+    <div id="todayList" class="today-list"></div>
+  </div>
+
+  <details class="card editor" id="chronoEditor">
+    <summary><h2>✏️ Modifier la programmation</h2></summary>
+    <div id="chronoSourceBox" class="hidden">
+      <p class="hint">Qui gère la programmation ?</p>
+      <div class="chips" id="chronoSource">
+        <button class="chip" data-src="1">Le module WPala<br><small>8 programmes, à la minute</small></button>
+        <button class="chip" data-src="0">Le poêle<br><small>6 programmes</small></button>
+      </div>
+    </div>
+    <div id="editorBody"></div>
+  </details>
+</section>
+
+<!-- ===== Infos ===== -->
+<section id="tab-info" class="tab">
+  <div class="card">
+    <h2>🌡️ Températures</h2>
+    <div id="tempsList" class="kv"></div>
+  </div>
+  <div class="card">
+    <h2>🪵 Granulés et usage</h2>
+    <div id="usageList" class="kv"></div>
+  </div>
+  <div class="card">
+    <h2>⚙️ Fonctionnement</h2>
+    <div id="runList" class="kv"></div>
+  </div>
+  <div class="card">
+    <h2>📟 Appareil</h2>
+    <div id="deviceList" class="kv"></div>
+  </div>
+  <button id="refreshAll" class="btn secondary wide">🔄 Actualiser</button>
+</section>
+
+<!-- ===== Aide ===== -->
+<section id="tab-help" class="tab">
+  <button id="diagBtn" class="btn wide diagbig" type="button"><span class="diagico" aria-hidden="true">🔍</span><span>Auto-diagnostic<small>Un souci ? Je cherche la panne et je vous dis quoi faire.</small></span></button>
+  <div class="card">
+    <h2>🆘 J'ai besoin d'aide</h2>
+    <p>Choisissez votre problème. Les solutions commencent toujours par ce que l'on peut faire <b>sans rien régler</b>.</p>
+    <input id="faqSearch" type="search" placeholder="🔎 Chercher : vitre, bruit, alarme…" aria-label="Chercher un problème" autocomplete="off">
+    <p id="faqEmpty" class="hint hidden">Aucune réponse trouvée. Essayez un autre mot (par exemple « vitre », « fumée », « bruit »).</p>
+  </div>
+  <div id="faqList"></div>
+  <div class="card help">
+    <h2>❓ Comment ça marche</h2>
+    <ul class="helplist">
+      <li><span>🔥</span><span>Pour <b>allumer</b> ou <b>éteindre</b> : écran « Mon poêle », gros bouton sous le thermostat.</span></li>
+      <li><span>🌡️</span><span>Pour avoir <b>plus chaud</b> ou <b>moins chaud</b> : touchez <b>+</b> ou <b>−</b>. C'est envoyé tout seul, rien d'autre à faire.</span></li>
+      <li><span>🟢</span><span>Le <b>point vert</b> en haut à droite veut dire que tout fonctionne. Orange : patientez. Rouge : touchez-le pour savoir quoi faire.</span></li>
+      <li><span>🚨</span><span>Un <b>bandeau rouge</b> en haut explique un problème du poêle et ce qu'il faut faire.</span></li>
+      <li><span>📅</span><span>L'écran « Programmes » allume et éteint le poêle tout seul aux heures choisies.</span></li>
+    </ul>
+  </div>
+
+  <p class="hint" style="text-align:center">⚠️ En cas d'odeur de fumée, de maux de tête ou de malaise : éteignez le poêle, aérez, sortez et appelez le 15 ou le 112.</p>
+</section>
+
+<!-- ===== Avancé ===== -->
+<section id="tab-adv" class="tab">
+  <div class="card" id="ecoCard">
+    <h2>🌿 Mode éco : arrêt et rallumage automatiques</h2>
+    <p>Avec le mode éco, le poêle <b>s'éteint tout seul</b> quand la pièce a atteint la température demandée, puis <b>se rallume tout seul</b> quand elle redescend un peu. Sans le mode éco, il reste allumé et baisse simplement sa flamme.</p>
+    <div class="kv" id="ecoState"></div>
+    <h3>Écart de rallumage</h3>
+    <p class="hint">De combien la pièce doit refroidir avant que le poêle se rallume.</p>
+    <div class="prow" data-k="PARM50"><div class="pctl"><span class="hint">—</span></div><div class="pmeta"></div></div>
+    <details class="sub">
+      <summary>Activer ou désactiver le mode éco</summary>
+      <p class="hint">Ce réglage se fait sur le panneau du poêle (le module ne peut que le lire) :</p>
+      <ol class="steps">
+        <li>Sur le panneau du poêle, ouvrez le <b>Menu</b>.</li>
+        <li>Allez dans <b>Mise au point</b> (si un code est demandé : <b>7</b>).</li>
+        <li>Choisissez <b>Fonction Eco</b> (sous-menu n° 7).</li>
+        <li>Choisissez <b>Eco</b> pour l'activer ou <b>OFF</b> pour le désactiver, puis validez.</li>
+      </ol>
+      <p class="hint">Dans le même menu : <b>Delta de rallumage</b> (n° 8) est l'écart ci-dessus, et <b>Température hors-gel</b> (n° 9) rallume le poêle si la pièce descend trop bas. Les noms peuvent un peu changer selon le panneau. Si « Fonction Eco » n'apparaît pas, la configuration d'installation du poêle ne le permet pas : c'est un réglage de l'installateur.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>🕒 Heure du poêle</h2>
+    <div class="kv"><div><span>Le poêle indique</span><b id="stoveClock">—</b></div></div>
+    <p class="hint" id="clockHint"></p>
+    <button id="syncClock" class="btn">Mettre le poêle à l'heure</button>
+  </div>
+
+  <div class="card" id="silentCard">
+    <h2>🤫 Mode silencieux</h2>
+    <p class="hint">Réduit le bruit des ventilateurs, si le poêle le permet.</p>
+    <div class="chips"><button class="chip" data-cmd="SET SLNT 1" data-ok="✓ Mode silencieux activé">Activer</button><button class="chip" data-cmd="SET SLNT 0" data-ok="Mode silencieux désactivé">Désactiver</button></div>
+  </div>
+
+  <div class="card" id="advLock">
+    <h2>🔒 Réglages avancés</h2>
+    <p class="hint">Pour la personne qui a installé l'application : réglages internes du poêle, connexion, commandes manuelles.</p>
+    <button id="advUnlock" class="btn secondary wide">Afficher les réglages avancés</button>
+  </div>
+
+  <div id="advArea" class="hidden">
+  <div class="card">
+    <h2>🌡️ Affichage</h2>
+    <h3>Couleur du poêle dessiné</h3>
+    <div class="chips" id="stoveColor">
+      <button class="chip" data-c="anthracite">Anthracite</button>
+      <button class="chip" data-c="ivoire">Ivoire</button>
+      <button class="chip" data-c="bordeaux">Bordeaux</button>
+    </div>
+    <label class="switch-row">
+      <span>Réglage fin de la température (0,2 °C)<br><small class="hint">Seulement si le poêle le permet</small></span>
+      <input type="checkbox" id="fineSwitch"><span class="switch"></span>
+    </label>
+  </div>
+
+  <div class="card" id="helperCard">
+    <h2>📞 Personne à prévenir</h2>
+    <p class="hint">Le bouton « Appeler à l'aide », proposé à la fin de l'auto-diagnostic, lui prépare un SMS avec l'état du poêle. Le numéro reste sur ce téléphone.</p>
+    <div class="form">
+      <label for="helperName">Prénom</label><input id="helperName" type="text" autocomplete="off" maxlength="30">
+      <label for="helperPhone">Numéro de téléphone</label><input id="helperPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="06 …">
+    </div>
+    <button id="helperSave" class="btn wide" type="button">Enregistrer</button>
+  </div>
+
+  <div class="card" id="fan34Card">
+    <h2>🌀 Ventilateurs supplémentaires</h2>
+    <div id="fan34"></div>
+  </div>
+
+  <div class="card" id="paramCard">
+    <h2>🔧 Réglages du poêle</h2>
+    <p class="hint">Tous les réglages internes connus, classés par thème. Ouvrez un thème pour lire les valeurs actuelles du poêle.</p>
+    <p class="warn">⚠️ Ces réglages changent le fonctionnement du poêle. Changez une seule chose à la fois, par petits pas. L'application garde la valeur d'origine pour pouvoir revenir en arrière.</p>
+    <div class="legend"><span class="tag sure">connu</span> rôle confirmé sur ce poêle ou par le module WPala · <span class="tag pal">Palazzetti</span> rôle documenté sur d'autres poêles Palazzetti (le Delphine 2 est fabriqué par Palazzetti), à confirmer en observant le poêle · <span class="tag guess">déduit</span> rôle supposé · « d'origine » = valeur lue sur votre poêle avant le premier changement</div>
+    <div id="paramCatalog"></div>
+    <button id="backupParams" class="btn secondary wide">💾 Sauvegarder tous les paramètres (fichier)</button>
+    <p class="hint" id="backupProgress"></p>
+    <textarea id="backupText" class="linkbox hidden" rows="4" readonly></textarea>
+  </div>
+
+  <details class="card" id="expertBox">
+    <summary><h2>🧰 Accès direct</h2></summary>
+    <p class="warn">⚠️ Pour les connaisseurs : lecture et écriture par numéro, et commandes manuelles.</p>
+
+    <h3>Paramètre par numéro</h3>
+    <div class="row">
+      <select id="parmType"><option value="PARM">Paramètre</option><option value="HPAR">Paramètre caché</option></select>
+      <input type="number" id="parmNum" placeholder="N°" min="0" max="255" inputmode="numeric">
+      <button id="parmRead" class="btn">Lire</button>
+    </div>
+    <div class="row">
+      <input type="number" id="parmVal" placeholder="Valeur" inputmode="numeric">
+      <button id="parmWrite" class="btn danger">Écrire</button>
+    </div>
+
+    <h3>Programmation du poêle</h3>
+    <button class="btn secondary" data-cmd="GET CHRD" data-ok="✓ Programmation relue">Relire la programmation du poêle</button>
+
+    <h3>Commande manuelle</h3>
+    <div class="row">
+      <input type="text" id="rawCmd" placeholder="ex : GET ALLS" autocapitalize="characters" autocomplete="off">
+      <button id="rawSend" class="btn">Envoyer</button>
+    </div>
+    <pre id="rawOut" class="raw"></pre>
+  </details>
+
+  <details class="card" id="connBox" open>
+    <summary><h2>📡 Connexion</h2></summary>
+    <div id="connForm"></div>
+  </details>
+
+  <details class="card hidden" id="updBox">
+    <summary><h2>🔄 Mises à jour</h2></summary>
+    <div id="updForm" class="form"></div>
+  </details>
+
+  <button id="advLockAgain" class="btn secondary wide">🔒 Masquer les réglages avancés</button>
+  </div>
+
+  <div class="card about">
+    <p>Mon Poêle · pour module WPalaControl</p>
+    <p class="hint" id="aboutMode"></p>
+  </div>
+</section>
+</main>
+
+<!-- ===== Navigation ===== -->
+<nav id="tabbar">
+  <button class="tabbtn active" data-tab="home"><span>🔥</span>Mon poêle</button>
+  <button class="tabbtn" data-tab="prog"><span>📅</span>Programmes</button>
+  <button class="tabbtn" data-tab="info"><span>📊</span>Infos</button>
+  <button class="tabbtn" data-tab="help"><span>🆘</span>Aide</button>
+  <button class="tabbtn" data-tab="adv"><span>⚙️</span>Réglages</button>
+</nav>
+
+<!-- ===== Première configuration ===== -->
+<div id="splash" class="splash hidden" role="status" aria-live="polite">
+  <div id="splashStove" aria-hidden="true"></div>
+  <div class="splash-title">Mon Poêle</div>
+  <div class="splash-bar" aria-hidden="true"><span id="splashFill"></span></div>
+  <p id="splashMsg" class="splash-msg">Chargement en cours…</p>
+  <p id="splashHelp" class="splash-help"></p>
+  <div id="splashActions" class="hidden">
+    <button id="splashRetry" class="btn wide">🔄 Réessayer</button>
+    <button id="splashDiag" class="btn secondary wide" type="button">🔍 Auto-diagnostic</button>
+    <button id="splashConn" class="linkbtn">Modifier la connexion</button>
+  </div>
+</div>
+<div id="setup" class="overlay hidden">
+  <div class="sheet">
+    <div class="setup-hero">🔥</div>
+    <h1>Bienvenue !</h1>
+    <p>Pour piloter le poêle, l'application a besoin des informations de connexion au serveur flespi. Remplissez-les une seule fois : elles restent enregistrées sur le téléphone.</p>
+    <div id="setupForm"></div>
+    <button id="demoBtn" class="btn secondary wide">Essayer en mode démo</button>
+  </div>
+</div>
+
+<!-- ===== Confirmation ===== -->
+<div id="confirm" class="overlay hidden">
+  <div class="sheet small">
+    <div id="confirmIcon" class="setup-hero"></div>
+    <p id="confirmText" class="big-text"></p>
+    <div class="row stretch">
+      <button id="confirmNo" class="btn secondary">Non</button>
+      <button id="confirmYes" class="btn">Oui</button>
+    </div>
+  </div>
+</div>
+
+<div id="connSheet" class="overlay hidden">
+  <div class="sheet small">
+    <div id="connSheetIcon" class="setup-hero">📡</div>
+    <p id="connSheetText" class="big-text"></p>
+    <p id="connSheetHelp" class="hint"></p>
+    <div class="row stretch">
+      <button id="connSheetClose" class="btn secondary">Fermer</button>
+      <button id="connSheetRetry" class="btn">Réessayer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Auto-diagnostic ===== -->
+<div id="diagSheet" class="overlay hidden">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
+    <h2 id="diagTitle">🔍 Auto-diagnostic</h2>
+    <p id="diagDemo" class="hint hidden">Mode démo : le poêle est simulé.</p>
+    <div id="diagHead" role="status" aria-live="polite"></div>
+    <ul id="diagRows" class="diaglist"></ul>
+    <button id="diagCall" class="btn wide hidden" type="button">📞 Appeler à l'aide</button>
+    <button id="diagAgain" class="btn secondary wide" type="button">Recommencer</button>
+    <button id="diagClose" class="btn secondary wide" type="button">Fermer</button>
+  </div>
+</div>
+
+<div id="helpSheet" class="overlay hidden">
+  <div class="sheet small">
+    <div class="setup-hero" aria-hidden="true">📞</div>
+    <p id="helpSheetText" class="big-text"></p>
+    <p id="helpWait" class="hint hidden" role="status">Lecture du poêle en cours…</p>
+    <p id="helpSheetMsg" class="smsbox"></p>
+    <a id="helpSms" class="btn wide linkbtnbig">💬 Préparer le SMS</a>
+    <a id="helpCall" class="btn secondary wide linkbtnbig">📞 Téléphoner</a>
+    <button id="helpClose" class="btn secondary wide" type="button">Fermer</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="mqtt.min.js"></script>
+<script src="params.js"></script>
+<script src="faq.js"></script>
+<script src="stove.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

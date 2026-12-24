@@ -59,6 +59,8 @@ async function bench(o) {
     const done = () => p.waitForFunction(() => !DIAG.busy, null, { timeout: 50000 }), t0 = Date.now(), n0 = B.sent.length;
     await p.waitForTimeout(100); await done();
     const got = await p.textContent('#diagHead');
+    ok(name, await p.isVisible('#diagCall'), 'appel à l\'aide proposé');
+    if (o.status === 253) { await p.click('#diagClose'); await p.click('#alarmDiag'); await p.waitForTimeout(200); ok(name, !(await p.isVisible('#diagCall')), 'bandeau : diagnostic d\'abord'); await done(); }
     ok(name, want.every((w) => got.includes(w)), `${got.slice(0, 95).trim()} (${Math.round((Date.now() - t0) / 1000)} s)`);
     ok(name, !B.sent.slice(n0).some((c) => /^(SET|CMD)/.test(c)), 'le contrôle ne modifie rien');
     ok(name, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#diagSheet .sheet').scrollWidth <= document.querySelector('#diagSheet .sheet').clientWidth), 'rien ne dépasse');
