@@ -33,6 +33,10 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     ok(/Tout fonctionne/.test(await p.textContent('#diagHead')), 'diagnostic');
     ok(await p.isVisible('#diagCall'), 'appel à l\'aide proposé après le diagnostic'); await p.click('#diagClose');
     ok(!(await p.isVisible('#diagSheet')), 'fermer le diagnostic'); await p.click('.tabbtn[data-tab="home"]');
+    await p.click('.tabbtn[data-tab="adv"]'); await p.click('#legalBtn');
+    ok(/Hébergeur[\s\S]*GitHub/.test(await p.textContent('#legalSheet')) && await p.isVisible('#legalClose'), 'mentions légales');
+    ok(await p.evaluate(() => { const s = document.querySelector('.legal'); s.querySelector('details').open = true; return s.scrollWidth <= s.clientWidth; }), 'mentions légales : rien ne dépasse');
+    ok(await p.evaluate(() => monpoeleBack()) && !(await p.isVisible('#legalSheet')), 'bouton retour ferme les mentions légales'); await p.click('.tabbtn[data-tab="home"]');
     const before = await p.textContent('#targetValue');
     await p.click('#btnPlus');
     await p.waitForSelector('#confirm:not(.hidden)', { timeout: 8000 });

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Contrôle complet à passer avant chaque publication. Tout doit être bon, sinon on ne pousse pas.
+# ACCORD="phrase exacte" : seule phrase tolérée malgré PRIVE (le crédit affiché dans Réglages, accord donné par l'auteur).
 # PRIVE="mot1|mot2" ajoute des mots à chercher (prénom, numéro…) : ne pas les écrire dans le dépôt.
 set -eo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +22,17 @@ P
 echo "2. Données personnelles et secrets"
 git ls-files -co --exclude-standard | grep -iE 'keystore|\.jks$|\.pass$' && { echo "SECRET dans le dépôt"; exit 1; }
 R='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}|(\+33|\b0)[ .-]?[1-9]([ .-]?[0-9]{2}){4}\b|\b(192\.168|10\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\b|duckdns\.org|\bLT[0-9]{6}[0-9]*[1-9]|\b[A-Za-z0-9]{64}\b'"${PRIVE:+|$PRIVE}"
-if git ls-files -co --exclude-standard | sort -u | grep -vE 'mqtt\.min\.js|version\.json|^tests/verifier\.sh|\.(png|apk)$' | xargs -d '\n' grep -nIiE "$R"; then echo "DONNÉE PERSONNELLE possible"; exit 1; fi
+# On regarde le texte trouvé, pas le code de retour : un fichier supprimé ferait croire que tout va bien
+H=$(R="$R" A="${ACCORD:-}" python3 - <<'P'
+import os, re, subprocess
+R, A = re.compile(os.environ['R'], re.I), os.environ['A']
+for f in sorted(set(subprocess.check_output(['git', 'ls-files', '-coz', '--exclude-standard'], text=True).split('\0'))):
+    if not os.path.isfile(f) or re.search(r'mqtt\.min\.js|version\.json|^tests/verifier\.sh|\.(png|apk)$', f): continue
+    for n, l in enumerate(open(f, encoding='utf-8', errors='replace'), 1):
+        if R.search(l.replace(A, '') if A else l): print(f'{f}:{n}:{l.strip()[:200]}')
+P
+)
+[ -z "$H" ] || { echo "$H"; echo "DONNÉE PERSONNELLE possible"; exit 1; }
 echo "3. Écrans"
 python3 -m http.server 8137 --bind 127.0.0.1 >/dev/null 2>&1 & PID=$!; sleep 1
 U=http://127.0.0.1:8137/mise-a-jour/

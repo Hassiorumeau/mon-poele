@@ -902,6 +902,10 @@ $('helperSave').onclick = () => {
   toast(phone ? '✓ Numéro enregistré' : 'Numéro effacé');
   scheduleRender();
 };
+/* À propos et mentions légales */
+$('legalBtn').onclick = () => { $('legalSheet').classList.remove('hidden'); $('legalSheet').firstElementChild.scrollTop = 0; };
+$('legalClose').onclick = () => $('legalSheet').classList.add('hidden');
+$('legalSheet').onclick = (e) => { if (e.target.id === 'legalSheet') $('legalSheet').classList.add('hidden'); };
 document.querySelectorAll('[data-ico=auto]').forEach((e) => (e.innerHTML = AUTO_SVG));
 
 /* Poêle animé au centre du cadran : il montre l'état réel lu sur le poêle */
@@ -1636,6 +1640,7 @@ function renderAdv() {
       return `<p class="hint">${label}</p><div class="chips">${chips}</div>`;
     }).join('');
   }
+  $('aboutVer').textContent = APP_VERSION;
   $('aboutMode').textContent = CFG.mode === 'demo' ? 'Mode démo : aucun vrai poêle n\'est piloté.' : `Serveur : ${CFG.url} · sujet « ${CFG.base} »`;
 }
 document.addEventListener('click', async (e) => {
@@ -1992,7 +1997,7 @@ window.monpoeleApplyCode = (text) => { const c = parseSetup(text); if (c) applyS
 window.monpoeleBack = () => {
   if (!$('confirm').classList.contains('hidden')) { $('confirmNo').click(); return true; }
   if (!$('diagSheet').classList.contains('hidden')) { closeDiag(); return true; }
-  for (const id of ['connSheet', 'helpSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
+  for (const id of ['connSheet', 'helpSheet', 'legalSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
   if (!$('setup').classList.contains('hidden') && CFG.mode) { $('setup').classList.add('hidden'); return true; }
   if (currentTab !== 'home') { switchTab('home'); return true; }
   return false;

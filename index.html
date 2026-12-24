@@ -292,8 +292,10 @@
   </div>
 
   <div class="card about">
-    <p>Mon Poêle · pour module WPalaControl</p>
+    <p class="aboutname">Mon Poêle <span id="aboutVer"></span></p>
+    <p id="aboutCredit">Créé par Maxime R.</p>
     <p class="hint" id="aboutMode"></p>
+    <button id="legalBtn" class="linkbtn" type="button">Mentions légales</button>
   </div>
 </section>
 </main>
@@ -351,6 +353,47 @@
       <button id="connSheetClose" class="btn secondary">Fermer</button>
       <button id="connSheetRetry" class="btn">Réessayer</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== Mentions légales ===== -->
+<div id="legalSheet" class="overlay hidden">
+  <div class="sheet legal" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+    <h2 id="legalTitle">Mentions légales</h2>
+    <h3>Qui a fait cette application</h3>
+    <p>« Mon Poêle » est faite par un particulier, bénévolement, pour un usage familial. Elle est gratuite et sans publicité.</p>
+    <p>Son auteur n'est pas un professionnel et a choisi de ne publier ni son nom complet ni son adresse, comme la loi le permet (loi n° 2004-575 du 21 juin 2004, article 1-1). Pour le joindre : <a href="https://github.com/Hassiorumeau/mon-poele/issues">page du projet sur GitHub</a>.</p>
+    <h3>Hébergeur</h3>
+    <p>L'application et ses mises à jour sont hébergées par GitHub, Inc., 88 Colin P. Kelly Jr. St., San Francisco, CA 94107, États-Unis. En Europe : GitHub B.V., Prins Bernhardplein 200, 1097 JB Amsterdam, Pays-Bas.</p>
+    <h3>Application non officielle</h3>
+    <p>Elle n'est ni faite, ni vérifiée, ni approuvée par Tresco, Palazzetti ou les auteurs de WPalaControl. Ces noms et ces marques appartiennent à leurs propriétaires.</p>
+    <h3>Sécurité</h3>
+    <p>L'application ne remplace pas la notice du poêle, ni l'entretien et le ramonage par un professionnel, ni un détecteur de monoxyde de carbone. En cas de doute, utilisez les boutons du poêle.</p>
+    <p>Elle est fournie telle quelle, sans garantie : une panne d'Internet ou d'un serveur peut l'empêcher de fonctionner.</p>
+    <h3>Vos données</h3>
+    <ul>
+      <li><b>Sur ce téléphone :</b> les réglages, le code de connexion, le nom et le numéro de la personne à prévenir, et les derniers incidents du poêle. Désinstaller l'application les efface.</li>
+      <li><b>Par le serveur de liaison flespi</b> (Gurtam UAB, Vilnius, Lituanie) : les commandes, les mesures du poêle et les informations techniques de son boîtier.</li>
+      <li><b>Mises à jour :</b> le téléphone contacte GitHub. Si la connexion est coupée, l'auto-diagnostic contacte aussi GitHub et Google pour savoir si Internet marche. Comme pour tout site, ils voient l'adresse Internet du téléphone.</li>
+      <li><b>SMS d'aide :</b> il ne part que si vous appuyez vous-même sur Envoyer.</li>
+    </ul>
+    <p>L'application ne contient aucun suivi, aucune statistique et aucune publicité.</p>
+    <h3>Logiciel libre utilisé</h3>
+    <p>MQTT.js, sous licence MIT.</p>
+    <details><summary>Texte de la licence (en anglais)</summary><p class="lic">The MIT License (MIT)
+
+Copyright (c) 2015-2016 MQTT.js contributors
+
+MQTT.js contributors listed at &lt;https://github.com/mqttjs/MQTT.js#contributors&gt;
+
+Copyright 2011-2014 by Adam Rudd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p></details>
+    <button id="legalClose" class="btn secondary wide" type="button">Fermer</button>
   </div>
 </div>
 
