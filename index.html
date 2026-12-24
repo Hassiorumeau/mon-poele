@@ -149,6 +149,7 @@
 <!-- ===== Aide ===== -->
 <section id="tab-help" class="tab">
   <button id="askHelp" class="btn wide askhelp" type="button"><span aria-hidden="true">📞</span> Appeler à l'aide</button>
+  <button id="diagBtn" class="btn secondary wide askhelp" type="button"><span aria-hidden="true">🔍</span> Trouver la panne</button>
   <div class="card">
     <h2>🆘 J'ai besoin d'aide</h2>
     <p>Choisissez votre problème. Les solutions commencent toujours par ce que l'on peut faire <b>sans rien régler</b>.</p>
@@ -316,6 +317,7 @@
   <p id="splashHelp" class="splash-help"></p>
   <div id="splashActions" class="hidden">
     <button id="splashRetry" class="btn wide">🔄 Réessayer</button>
+    <button id="splashDiag" class="btn secondary wide" type="button">🔍 Trouver la panne</button>
     <button id="splashConn" class="linkbtn">Modifier la connexion</button>
   </div>
 </div>
@@ -350,6 +352,19 @@
       <button id="connSheetClose" class="btn secondary">Fermer</button>
       <button id="connSheetRetry" class="btn">Réessayer</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== Auto-diagnostic ===== -->
+<div id="diagSheet" class="overlay hidden">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
+    <h2 id="diagTitle">🔍 Diagnostic</h2>
+    <p id="diagDemo" class="hint hidden">Mode démo : le poêle est simulé.</p>
+    <div id="diagHead" role="status" aria-live="polite"></div>
+    <ul id="diagRows" class="diaglist"></ul>
+    <button id="diagCall" class="btn wide hidden" type="button">📞 Appeler à l'aide</button>
+    <button id="diagAgain" class="btn secondary wide" type="button">Recommencer</button>
+    <button id="diagClose" class="btn secondary wide" type="button">Fermer</button>
   </div>
 </div>
 

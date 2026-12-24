@@ -372,7 +372,7 @@ function handleRaw(sub, payload) {
 function startLink() {
   if (LINK) LINK.stop();
   S.d = {}; S.stdt = null; S.chrd = null; S.cjrd = null; S.wpcOk = null; S.module = null; S.authErr = false; S.topicErr = false;
-  S.lastData = 0; S.timeAt = 0; loadJournal();
+  S.lastData = 0; S.timeAt = 0; loadJournal(); DIAG.last = null;
   S.broker = 'idle'; // pour relire toutes les données dès la nouvelle connexion
   if (typeof PV !== 'undefined') { Object.keys(PV).forEach((k) => delete PV[k]); Object.keys(PEDIT).forEach((k) => delete PEDIT[k]); loadOrig(); document.querySelectorAll('.prow[data-k]').forEach((el) => updateRowEl(el, el.dataset.k)); }
   const handlers = {
@@ -824,6 +824,7 @@ function helpMessage() {
   const add = (...x) => { const y = x.filter(Boolean).join(', '); if (y) l.push(y); };
   const age = S.lastData ? Date.now() - S.lastData : null;
 
+  if (DIAG.last && Date.now() - DIAG.last < 15 * 60000) l.push('', `DIAGNOSTIC ${hm(DIAG.last)}`, DIAG.sum);
   l.push('', 'POÊLE');
   if (s === null) l.push('Aucune information reçue du poêle');
   else {
@@ -1991,6 +1992,7 @@ window.monpoeleApplyCode = (text) => { const c = parseSetup(text); if (c) applyS
 // Bouton « retour » d'Android : ferme d'abord la fenêtre ouverte, puis revient à l'accueil
 window.monpoeleBack = () => {
   if (!$('confirm').classList.contains('hidden')) { $('confirmNo').click(); return true; }
+  if (!$('diagSheet').classList.contains('hidden')) { closeDiag(); return true; }
   for (const id of ['connSheet', 'helpSheet']) if (!$(id).classList.contains('hidden')) { $(id).classList.add('hidden'); return true; }
   if (!$('setup').classList.contains('hidden') && CFG.mode) { $('setup').classList.add('hidden'); return true; }
   if (currentTab !== 'home') { switchTab('home'); return true; }
@@ -2116,6 +2118,142 @@ function openFaq(id) {
   setTimeout(() => scrollToEl(el), 120);
 }
 buildFaq();
+
+/* =========================================================================
+ * Auto-diagnostic (onglet Aide et écran de chargement en échec)
+ * Contrôle la chaîne dans l'ordre et s'arrête au premier maillon cassé. Il ne fait que lire : rien n'est modifié sur le poêle.
+ * ========================================================================= */
+const DIAG_STEPS = ['Internet du téléphone', 'Serveur de liaison', 'Boîtier du poêle', 'Liaison avec le poêle', 'Alarmes', 'Mesures et heure'];
+const DIAG = { run: 0, busy: false, rows: [], finds: [], last: null, sum: '' };
+const DIAG_PANEL = 'En attendant, utilisez les boutons du poêle.';
+const DIAG_CALL = 'Si cela continue, prévenez la personne qui a installé l\'application.';
+
+const diagWait = async (test, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (test()) return true; return !!test(); };
+/* Internet marche-t-il ? Deux adresses, pour ne pas accuser le téléphone si l'une des deux est en panne */
+async function netProbe(url, opts) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal, ...opts }); return r.ok || r.type === 'opaque'; } catch { return false; } finally { clearTimeout(t); }
+}
+async function hasInternet() {
+  if (navigator.onLine === false) return false;
+  const r = [netProbe('https://raw.githubusercontent.com/Hassiorumeau/mon-poele/main/mise-a-jour/version.json'), netProbe('https://www.gstatic.com/generate_204', { mode: 'no-cors' })];
+  return (await r[0]) || (await r[1]);
+}
+
+/* Un problème trouvé : k = 'x' (bloquant) ou 'w' (à surveiller), t = la phrase, todo = quoi faire, act = boutons */
+const DIAG_FIND = {
+  net: () => ({ k: 'x', s: 'Pas de connexion', t: 'Le téléphone n\'a pas Internet.', todo: ['Activez le Wi-Fi ou les données mobiles, et vérifiez que le mode avion est coupé.', 'Si le Wi-Fi est déjà activé, coupez-le pour essayer avec les données mobiles.', DIAG_PANEL] }),
+  srv: () => ({ k: 'x', s: 'Il ne répond pas', t: 'Internet marche, mais le serveur de liaison ne répond pas.', todo: ['Attendez quelques minutes, puis recommencez.', 'Si vous êtes en Wi-Fi, coupez-le pour essayer avec les données mobiles.', DIAG_PANEL, DIAG_CALL] }),
+  auth: () => ({ k: 'x', s: 'Il refuse le code de connexion', t: 'Le code de connexion n\'est plus accepté.', todo: ['Prévenez la personne qui a installé l\'application : il faut un nouveau code.', DIAG_PANEL] }),
+  topic: () => ({ k: 'x', s: 'Il refuse le nom du boîtier', t: 'Le nom du boîtier n\'est pas accepté par le serveur.', todo: [`Prévenez la personne qui a installé l'application : le nom « ${CFG.base} » doit être le même partout, majuscules comprises.`, DIAG_PANEL] }),
+  box: () => ({ k: 'x', s: 'Il ne répond pas', t: 'Le boîtier du poêle n\'est plus en ligne.', todo: ['Regardez si le poêle est branché et si son écran est allumé.', 'Regardez si la box Internet de la maison est allumée.', 'Si tout vient d\'être rallumé, attendez 3 minutes, puis recommencez.', DIAG_CALL] }),
+  never: () => ({ k: 'x', s: 'Jamais vu en ligne', t: 'Aucun boîtier ne s\'est annoncé sur le serveur.', todo: ['Regardez si le poêle est branché et si la box Internet de la maison est allumée.', `Prévenez la personne qui a installé l'application : le boîtier n'est pas encore relié au serveur, ou il n'utilise pas le nom « ${CFG.base} ».`] }),
+  stove: () => ({ k: 'x', s: 'Le poêle ne répond pas au boîtier', t: 'Le boîtier est en ligne, mais le poêle ne lui répond pas.', todo: ['Regardez si l\'écran du poêle est allumé.', 'Vérifiez que le câble entre le petit boîtier et le poêle est bien enfoncé.', DIAG_PANEL, DIAG_CALL] }),
+  alarm: (s) => ({ k: 'x', s: `${STATUS_TEXT[s] || 'Alarme'} (code ${s})`, t: `Le poêle signale : ${(STATUS_TEXT[s] || 'une alarme').replace(/^./, (c) => c.toLowerCase())}.`, todo: [ALARM_HELP[s] || 'Le poêle s\'est mis en sécurité. Vérifiez-le, puis réinitialisez l\'alarme.'], act: ['reset', alarmFaq(s) && 'faq'] }),
+  past: (l) => ({ k: 'w', s: 'Aucune en ce moment', t: 'Tout fonctionne, mais le poêle a eu un souci ces dernières 24 heures.', list: l }),
+  probe: (v) => ({ k: 'w', s: v === null ? 'Température de la pièce inconnue' : `Température de la pièce : ${fr(v, 1)} °C`, t: 'La température de la pièce paraît fausse.', todo: ['La sonde du poêle est peut-être débranchée ou abîmée.', DIAG_CALL] }),
+  clock: (m) => ({ k: 'w', s: `L'heure du poêle est fausse de ${ago(m * 60000)}`, t: 'L\'heure du poêle est fausse.', todo: ['La programmation peut se déclencher au mauvais moment.'], act: ['clock'] }),
+  wifi: () => ({ k: 'w', s: 'En ligne, mais Wi-Fi faible', t: 'Le boîtier du poêle capte mal le Wi-Fi.', todo: ['Rapprochez la box du poêle, ou ajoutez un répéteur Wi-Fi, si des coupures reviennent.'] }),
+};
+const clockGap = () => { const d = S.d.STOVE_DATETIME ? new Date(String(S.d.STOVE_DATETIME).replace(' ', 'T')) : null; return d && !isNaN(d) && S.timeAt ? Math.round(Math.abs(d - S.timeAt) / 60000) : null; };
+const boxRssi = () => num((S.sys.WiFi || {}).rssi) ?? num(String(stdt().WPWR || '').replace(/[^-\d]/g, ''));
+
+async function runDiag() {
+  const id = ++DIAG.run, demo = CFG.mode === 'demo', live = () => id === DIAG.run, link = LINK;
+  Object.assign(DIAG, { busy: true, rows: DIAG_STEPS.map(() => ({ k: '', s: '' })), finds: [], last: null, sum: '' });
+  let i = -1;
+  const step = () => { i++; DIAG.rows[i] = { k: 'run', s: 'Vérification…' }; drawDiag(); return sleep(350); }; // assez lent pour être lu
+  const good = (s) => { DIAG.rows[i] = { k: 'ok', s }; };
+  const found = (f, row = i) => { DIAG.finds.push(f); DIAG.rows[row] = { k: f.k, s: f.s }; };
+  const end = () => {
+    if (!live()) return;
+    DIAG.busy = false; DIAG.last = Date.now();
+    const x = DIAG.finds.filter((f) => f.k === 'x');
+    DIAG.sum = (x.length ? x : DIAG.finds).map((f) => f.t).join(' ') || 'Tout fonctionne.';
+    drawDiag();
+  };
+  const q = { quiet: true };
+
+  await step();
+  if (!demo && S.broker !== 'online' && !S.topicErr && !(await hasInternet()) && S.broker !== 'online') { if (live()) found(DIAG_FIND.net()); return end(); }
+  if (!live()) return;
+  good('Il fonctionne');
+
+  await step();
+  await diagWait(() => !live() || S.broker === 'online' || S.authErr || S.topicErr, 15000);
+  if (!live()) return;
+  if (S.broker !== 'online') { found(S.topicErr ? DIAG_FIND.topic() : S.authErr ? DIAG_FIND.auth() : DIAG_FIND.srv()); return end(); }
+  good('Il répond, accès accepté');
+
+  await step();
+  await diagWait(() => !live() || S.module !== null || demo, 6000);
+  if (!live()) return;
+  if (S.module === '0') { found(DIAG_FIND.box()); return end(); }
+  // On interroge vraiment le poêle : après une coupure de courant, le serveur croit encore le boîtier en ligne pendant une à deux minutes
+  let r = null;
+  for (let n = 0; n < 2 && !r && live(); n++) r = await cmd('GET STAT', null, { ...q, timeout: 8000 }).catch(() => null);
+  if (!live()) return;
+  if (LINK !== link || !LINK.connected) { found(DIAG_FIND.srv(), 1); DIAG.rows[2] = { k: '', s: '' }; return end(); }
+  if (!r || S.module === '0') { found(S.module === null ? DIAG_FIND.never() : DIAG_FIND.box()); return end(); }
+  const rssi = boxRssi();
+  if (rssi && rssi < -78) found(DIAG_FIND.wifi()); else good(rssi ? `En ligne, signal Wi-Fi ${rssi >= -67 ? 'bon' : 'moyen'}` : 'En ligne');
+
+  await step();
+  const s = r.SUCCESS && r.DATA ? num(r.DATA.STATUS) : null;
+  if (s === null) { found(DIAG_FIND.stove()); return end(); }
+  good('Le poêle a répondu');
+
+  await step();
+  for (const c of ['GET ALLS', 'GET CNTR', 'GET TIME']) if (live()) await cmd(c, null, { ...q, timeout: 8000 }).catch(() => {});
+  if (!live()) return;
+  journalTick();
+  const past = errorLines().filter((l) => /raté|surchauffe|\(code \d+\)/.test(l)).slice(-4);
+  if (s >= 239) found(DIAG_FIND.alarm(s)); else if (past.length) found(DIAG_FIND.past(past)); else good('Aucune');
+
+  await step();
+  if (!live()) return;
+  const cur = num(S.d[roomProbe()]), gap = clockGap();
+  good(`Pièce ${cur === null ? '?' : fr(cur, 1)} °C${gap === null ? '' : ', heure juste'}`);
+  if (cur === null || cur < -10 || cur > 60) found(DIAG_FIND.probe(cur));
+  if (gap !== null && gap > 5) found(DIAG_FIND.clock(gap));
+  end();
+}
+
+const DIAG_ACT = { reset: 'Réinitialiser l\'alarme', faq: 'Que faire ?', clock: 'Mettre le poêle à l\'heure' };
+function drawDiag() {
+  if ($('diagSheet').classList.contains('hidden')) return;
+  const F = [...DIAG.finds].sort((a, b) => (a.k === 'x' ? 0 : 1) - (b.k === 'x' ? 0 : 1)), s = status();
+  $('diagDemo').classList.toggle('hidden', CFG.mode !== 'demo');
+  $('diagHead').innerHTML = DIAG.busy ? '<div class="diagres run">Vérification en cours… Cela peut prendre 30 secondes.</div>'
+    : F.length ? F.map((f) => `<div class="diagres ${f.k}">${esc(f.t)}</div>`
+      + (f.todo ? (f.todo.length > 1 ? `<ol class="diagtodo">${f.todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : `<p class="diagtodo">${esc(f.todo[0])}</p>`) : '')
+      + (f.list ? `<ul class="diagtodo">${f.list.map((t) => `<li>${esc(t.replace(/^- /, ''))}</li>`).join('')}</ul>` : '')
+      + (f.act || []).filter(Boolean).map((a) => `<button class="btn wide${a === 'faq' ? ' secondary' : ''}" type="button" data-diag="${a}">${DIAG_ACT[a]}</button>`).join('')).join('')
+      : `<div class="diagres ok">Tout fonctionne.</div><p class="diagtodo">${s === null ? '' : `État du poêle : ${esc((STATUS_TEXT[s] || 'code ' + s).toLowerCase())}. `}Si quelque chose vous gêne quand même, cherchez-le dans la liste de l'onglet Aide.</p>`;
+  $('diagRows').innerHTML = DIAG_STEPS.map((n, i) => {
+    const r = DIAG.rows[i] || { k: '', s: '' };
+    return `<li class="${r.k || 'no'}"><i aria-hidden="true">${{ ok: '✓', x: '!', w: '!' }[r.k] || ''}</i><span>${n}<small>${esc(r.s || (DIAG.busy ? 'En attente' : 'Pas vérifié'))}</small></span></li>`;
+  }).join('');
+  $('diagAgain').disabled = DIAG.busy;
+  $('diagCall').classList.toggle('hidden', DIAG.busy || !F.length || !phoneOk(HELPER.phone));
+}
+function openDiag() { $('diagSheet').classList.remove('hidden'); $('diagSheet').firstElementChild.scrollTop = 0; runDiag(); }
+function closeDiag() { DIAG.run++; if (DIAG.busy) { DIAG.busy = false; DIAG.last = null; } $('diagSheet').classList.add('hidden'); }
+$('diagBtn').onclick = $('splashDiag').onclick = $('diagAgain').onclick = openDiag;
+$('diagClose').onclick = closeDiag;
+$('diagCall').onclick = () => { closeDiag(); openHelpSheet(); };
+$('diagHead').onclick = async (e) => {
+  const b = e.target.closest('[data-diag]'); if (!b) return;
+  const a = b.dataset.diag;
+  if (a === 'faq') { const f = alarmFaq(status()); closeDiag(); if (f) openFaq(f); return; }
+  if (a === 'clock') await $('syncClock').onclick();
+  if (a === 'reset') {
+    if (!canWrite() || !(await confirmBox('🚨', 'Réinitialiser l\'alarme ? Le poêle restera éteint, vous pourrez le rallumer ensuite.'))) return;
+    if (!(await cmd('CMD OFF', 'Alarme réinitialisée', { confirmed: true }).catch(() => null))) return;
+    await sleep(2500);
+  }
+  if (!$('diagSheet').classList.contains('hidden')) openDiag();
+};
 
 /* =========================================================================
  * Écran de chargement : l'application ne s'ouvre qu'une fois les infos du poêle lues
