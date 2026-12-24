@@ -15,7 +15,7 @@ L'application envoie au module les mêmes commandes que son API HTTP (`GET ALLS`
 ## 1. Créer le serveur MQTT (5 min, une seule fois)
 
 1. Créez un compte gratuit sur <https://flespi.io>.
-2. Menu **Tokens** : créez un jeton (token) de type ACL avec une seule règle : service **MQTT**, sujet `WpalaControl/#`, droits **publish** et **subscribe**. Laissez l'accès REST refusé (REST DENIED) : l'application et le module n'en ont pas besoin.
+2. Menu **Tokens** : créez un jeton (token) de type ACL avec une seule règle : service **MQTT**, sujet `WpalaControl/#`, droits **publish** et **subscribe**. Laissez l'accès REST refusé (REST DENIED) : l'application et le module n'en ont pas besoin. Durée : mettez le **TTL** le plus long possible (par exemple 1 an, soit 31536000 secondes) et laissez **expire** vide. flespi n'accepte pas de jeton sans limite, mais le TTL repart à zéro à chaque utilisation.
 3. Copiez le jeton : il fait 64 caractères.
 
 > Le compte gratuit flespi est supprimé après deux mois d'inactivité. Connectez-vous à flespi.io une fois par mois (voir la partie 6).
@@ -74,7 +74,7 @@ Pour découvrir l'appli sans poêle : touchez **Essayer en mode démo** au premi
 
 ## 5. Mises à jour automatiques (GitHub)
 
-Les pages de l'appli (écrans, textes, aide, réglages) se mettent à jour **toutes seules** depuis ce dépôt : <https://github.com/Hassiorumeau/mon-poele>, dossier `mise-a-jour/`. Il n'y a **rien à saisir sur le téléphone** : l'adresse est inscrite dans l'APK (à partir de la version 1.7).
+Les pages de l'appli (écrans, textes, aide, réglages) se mettent à jour **toutes seules** depuis ce dépôt : <https://github.com/Hassiorumeau/mon-poele>, dossier `mise-a-jour/`. Il n'y a **rien à saisir sur le téléphone** : l'adresse est inscrite dans l'APK (l'APK d'essai 1.7 est gardé dans `anciens-apk/`).
 
 Le dépôt doit rester **public** et garder son nom et sa branche `main` : l'appli le lit sans mot de passe.
 
@@ -91,7 +91,7 @@ Le dépôt doit rester **public** et garder son nom et sa branche `main` : l'app
 **Ce qui ne peut pas se mettre à jour tout seul :** la partie Android elle-même (l'APK). Android impose une confirmation sur le téléphone pour installer un APK hors Play Store. Cette partie est volontairement minuscule (elle affiche les pages et gère les mises à jour) : elle ne devrait presque jamais changer.
 
 **Publier une mise à jour :**
-1. `android/make-update.sh <numéro> <nom>` (par exemple `./make-update.sh 10 1.8`) écrit `mise-a-jour/version.json` et `mise-a-jour/v10/`. Le numéro doit toujours augmenter.
+1. `android/make-update.sh <numéro> <nom>` (par exemple `./make-update.sh 15 1.0.1`) écrit `mise-a-jour/version.json` et `mise-a-jour/v15/`. Le numéro doit toujours augmenter : c'est lui que les téléphones comparent, jamais le nom. La version officielle 1.0.0 porte le n° 14 ; les noms 1.7 à 1.8.2 (n° 8 à 13) sont les versions d'essai d'avant.
 2. `tests/verifier.sh` contrôle le code, les empreintes, l'absence de données personnelles, tous les écrans en mode démo et la mise à jour depuis la version précédente. **Ne rien pousser s'il n'affiche pas « TOUT EST BON ».**
 3. Commit, puis push sur `main`.
 
@@ -99,8 +99,8 @@ Le dépôt doit rester **public** et garder son nom et sa branche `main` : l'app
 
 ## 6. Pour ne pas avoir à y revenir
 
-- **Module WPala :** les réglages sont enregistrés dans le module au moment de **Save & apply**, et gardés après une coupure de courant. Pour vérifier, débranchez le poêle 1 minute puis rebranchez-le : l'appli doit se reconnecter seule en moins de 2 minutes.
-- **Compte flespi :** à la création du jeton, laissez la date d'expiration vide (pas d'expiration). Attention, flespi supprime un compte gratuit après **deux mois d'inactivité**, sans préciser si les messages du poêle comptent comme activité. Par prudence, connectez-vous au site flespi.io une fois par mois (un rappel dans votre agenda suffit). C'est le seul entretien régulier. Si le compte était supprimé, il faudrait recréer un jeton et le saisir dans le module et dans l'appli.
+- **Module WPala :** les réglages sont enregistrés dans le module au moment de **Save & apply**, et gardés après une coupure de courant. Pour vérifier, débranchez le poêle, éteint et froid, 3 minutes (flespi met environ 1 min 30 à s'en apercevoir) puis rebranchez-le : l'appli doit se reconnecter seule en moins de 2 minutes.
+- **Compte flespi :** le jeton doit avoir un TTL long et pas de date « expire » (voir la partie 1). Attention, flespi supprime un compte gratuit après **deux mois d'inactivité**, sans préciser si les messages du poêle comptent comme activité. Par prudence, connectez-vous au site flespi.io une fois par mois (un rappel dans votre agenda suffit). C'est le seul entretien régulier. Si le compte était supprimé, il faudrait recréer un jeton et le saisir dans le module et dans l'appli.
 - **Téléphone :** ne désinstallez pas l'appli et n'effacez pas ses données. Le reste (redémarrage, mise à jour d'Android, coupure de courant) ne change rien.
 
 **Fabriquer l'APK soi-même** (si besoin) : le dossier `android/` contient le code Android (une WebView qui affiche les pages et gère les mises à jour) et `build.sh`, qui utilise les outils Android de Debian ou Ubuntu (`aapt`, `dx`, `zipalign`, `apksigner`, `android-sdk-platform-23`). La clé de signature n'est pas dans le dépôt : indiquez son dossier avec `KEYS=/chemin ./build.sh`. Pensez à augmenter `versionCode` dans `AndroidManifest.xml`.
