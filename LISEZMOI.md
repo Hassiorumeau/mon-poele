@@ -29,14 +29,16 @@ Sur la page du module (<http://wpalacontrol.local>), allez dans **Settings → H
 | Type | MQTT |
 | Hostname | `mqtt.flespi.io` |
 | Port | `1883` |
-| Username | `wpala` (ou n'importe quel mot) |
+| Username | le numéro (ID) du jeton flespi, affiché après le # sur sa page, à écrire sans le # |
 | Password | le jeton flespi (64 caractères) |
 | Base Topic | `WpalaControl` (exactement, voir l'encadré ci-dessous) |
 | Home Assistant Discovery | désactivé (inutile ici) |
 
 > **Majuscules : le nom doit être identique partout.** MQTT fait la différence entre majuscules et minuscules : `WpalaControl` (p minuscule) et `WPalaControl` sont deux noms différents. Écrivez `WpalaControl` à l'identique à trois endroits : la règle ACL du jeton flespi (`WpalaControl/#`), le champ **Base Topic** du module et le champ **Nom du module** de l'application (c'est la valeur par défaut). Si le jeton refuse le nom, l'application affiche « Nom du module refusé » au démarrage. Si seul le module est mal écrit, l'application se connecte mais le poêle ne répond jamais.
 
-Cliquez sur **Save & apply**. La page d'accueil du module doit indiquer que MQTT est connecté.
+Cliquez sur **Save & apply**. La page d'accueil du module doit indiquer que MQTT est connecté. Si elle affiche « Bad Credentials », le Username n'est pas le numéro du jeton ou le jeton est mal collé : quand le jeton est dans Password, flespi refuse tout autre Username.
+
+Dans **Settings → WiFi**, laissez **Static IP** désactivé.
 
 Le module se connecte sans TLS : le jeton passe en clair entre la maison et flespi. Le risque est faible, et la règle ACL limite ce que ce jeton peut faire.
 
