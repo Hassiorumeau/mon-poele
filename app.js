@@ -2426,8 +2426,9 @@ const bilanTimer = setInterval(() => {
  * numéro de version : 1 à 3 phrases simples, 100 signes au plus chacune, pour quelqu'un qui n'est pas technicien.
  * ========================================================================= */
 const NEWS = {
+  18: ['L\'aide ne propose plus que des réglages vérifiés et testés sur un vrai poêle.'],
   17: ['Le type de granulés est mieux expliqué, avec ses dosages de granulés et d\'air.'],
-  16: ['Les réglages avancés dont l\'effet n\'est pas certain sont maintenant masqués.', 'L\'aide ne propose plus que des réglages vérifiés.'],
+  16: ['Les réglages avancés dont l\'effet n\'est pas certain sont maintenant masqués.'],
   15: ['Après chaque mise à jour, cette fenêtre vous dira ce qui a changé.', 'Un bilan complet de l\'installation peut être envoyé par SMS (dans les réglages avancés).'],
 };
 const NEWS_LAST = Math.max(...Object.keys(NEWS).map(Number));
