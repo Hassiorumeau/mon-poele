@@ -1,11 +1,11 @@
 /* Aide « J'ai besoin d'aide » : problèmes possibles avec le poêle et comment y remédier.
  * Chaque question peut proposer des raccourcis :
- *   { p: 'PARM10' }            ouvre ce réglage interne (réglages avancés)
+ *   { p: 'PARM92' }            ouvre ce réglage interne (réglages avancés)
  *   { to: 'eco' | 'silent' | 'clock' | 'fan' | 'power' | 'prog' | 'info' | 'conn' }  ouvre l'endroit de l'appli
  * Le contenu est volontairement simple : on commence toujours par ce qu'on peut faire sans rien régler.
  * Sources : notices Palazzetti (fabricant du Delphine 2, gestion des alarmes), fiche ADEME poêle à granulés, retours d'utilisateurs Palazzetti.
  */
-const FAQ_TIP_SETTINGS = 'Règle d\'or pour les réglages : <b>un seul changement à la fois</b>, par petits pas (1 ou 2 crans), puis observez le poêle pendant 2 ou 3 jours. Si c\'est moins bien, le bouton <b>« ↩︎ Revenir à l\'origine »</b> remet la valeur d\'avant.';
+const FAQ_TIP_SETTINGS = 'Règle d\'or pour les réglages : <b>un seul changement à la fois</b>, par petits pas (1 cran), puis observez le poêle pendant 2 ou 3 jours. Si c\'est moins bien, le bouton <b>« ↩︎ Revenir à l\'origine »</b> remet la valeur d\'avant.';
 
 const FAQ = [
   {
@@ -21,12 +21,10 @@ const FAQ = [
 <li>Vérifiez que la <b>porte ferme bien</b> et que son joint n'est pas écrasé ou abîmé (une feuille de papier coincée dans la porte fermée doit résister quand on tire).</li>
 <li>Si le dernier <b>ramonage</b> ou le nettoyage du conduit date de plus de 6 mois, faites-le faire.</li></ul>
 <p><b>Ensuite, les réglages possibles</b>, dans cet ordre :</p>
-<ol><li><b>Type de granulés → Type 3</b> (« moins de granulés ») : c'est le réglage prévu pour ça. Le poêle envoie moins de granulés et plus d'air.</li>
-<li>Si ce n'est pas suffisant : <b>baisser le dosage</b> du type de granulés choisi, en force 1 (ou en force 5 si le poêle tourne surtout fort), de 2 à 4 % à la fois. C'est le réglage « Dosage des granulés du type… ».</li>
-<li>Ou bien <b>augmenter un peu l'air de combustion</b> à la force la plus utilisée (5 à 10 unités de plus).</li>
-<li>En dernier recours, la durée d'envoi des granulés à cette force (réglage plus brut).</li></ol>
+<ol><li><b>Type de granulés → Type 3</b> : le poêle applique alors le dosage du type 3, en général un peu moins de granulés quand le feu est fort.</li>
+<li>Si ce n'est pas suffisant : <b>baisser le dosage du type 3</b>, en force 1 (ou en force 5 si le poêle tourne surtout fort), de 1 % à la fois. Trop bas, la flamme peut s'éteindre : revenez alors à l'origine.</li></ol>
 <p>Avec le bon réglage, la flamme devient plus courte, plus jaune vif, et danse moins vers la vitre.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'HPAR55' }, { p: 'PARM24' }, { p: 'PARM25' }, { p: 'PARM10' }, { to: 'power' }],
+        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { to: 'power' }],
         tip: true,
       },
       {
@@ -39,8 +37,8 @@ const FAQ = [
 <li>Changez de <b>sac de granulés</b> si possible (humidité, mauvaise qualité).</li>
 <li>Nettoyez la vitre à froid : papier journal ou chiffon humide trempé dans la cendre fine, puis rincez. Ou un produit spécial vitre de poêle.</li></ul>
 <p>Si la vitre noircit de nouveau en quelques heures, <b>arrêtez le poêle</b> et faites intervenir un professionnel : le tirage ou l'extracteur de fumées peut être en cause.</p>
-<p>Une fois la cause trouvée, les mêmes réglages que pour la vitre qui se salit vite peuvent aider : type de granulés, granulés envoyés, air de combustion.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'PARM24' }],
+<p>Une fois la cause trouvée, les mêmes réglages que pour la vitre qui se salit vite peuvent aider : type de granulés et dosage.</p>`,
+        go: [{ p: 'PARM92' }, { p: 'HPAR57' }],
         warn: true,
       },
       {
@@ -49,16 +47,16 @@ const FAQ = [
 <ul><li>Nettoyez le brasier et vérifiez qu'il est bien posé.</li>
 <li>Vérifiez la porte et son joint.</li>
 <li>Vérifiez que l'entrée d'air du poêle (souvent derrière, en bas) n'est pas obstruée.</li></ul>
-<p><b>Réglages :</b> type de granulés → Type 3, puis si besoin un peu plus d'air de combustion à la force utilisée, ou un dosage de granulés un peu plus bas.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'PARM24' }, { p: 'PARM25' }, { p: 'HPAR57' }],
+<p><b>Réglages :</b> type de granulés → Type 3, puis si besoin un dosage de granulés un peu plus bas (1 % à la fois). Si cela ne suffit pas, l'arrivée d'air doit être réglée par le technicien.</p>`,
+        go: [{ p: 'PARM92' }, { p: 'HPAR57' }],
         tip: true,
       },
       {
         id: 'flame-blowtorch', q: 'La flamme est très vive « comme un chalumeau », ou des granulés sautent hors du brasier',
         a: `<p>Là, c'est l'inverse : <b>trop d'air</b> pour la quantité de granulés. Le poêle chauffe moins bien et consomme pour rien, et des braises peuvent tomber à côté du brasier.</p>
-<p><b>Réglages :</b> remettre le type de granulés sur 1 (normal) s'il était sur 3, ou <b>baisser un peu l'air de combustion</b> à la force concernée (5 à 10 unités de moins).</p>
+<p><b>Réglages :</b> remettre le type de granulés sur 2 (quantité normale) s'il était sur 3. Si cela continue, l'arrivée d'air doit être réglée par le technicien.</p>
 <p>Si cela arrive seulement après un ramonage ou par grand vent, c'est souvent passager.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'PARM24' }, { p: 'PARM28' }],
+        go: [{ p: 'PARM92' }],
         tip: true,
       },
       {
@@ -66,16 +64,16 @@ const FAQ = [
         a: `<p>Le poêle envoie plus de granulés qu'il n'arrive à en brûler.</p>
 <ul><li>Videz le brasier (poêle froid) et débouchez ses trous : un brasier encrassé brûle mal.</li>
 <li>Vérifiez la qualité des granulés (granulés longs, durs ou humides brûlent moins vite).</li></ul>
-<p><b>Réglages :</b> type de granulés → Type 3, puis si besoin <b>un dosage un peu plus bas</b> (2 à 4 %) à la force la plus utilisée. Vous pouvez aussi rapprocher les <b>nettoyages automatiques du brasier</b> (temps entre deux nettoyages plus court).</p>
+<p><b>Réglages :</b> type de granulés → Type 3, puis si besoin <b>un dosage un peu plus bas</b> (1 % à la fois). Vous pouvez aussi rapprocher les <b>nettoyages automatiques du brasier</b> (temps entre deux nettoyages plus court).</p>
 <p>⚠️ Ne rallumez jamais le poêle avec un brasier plein de granulés : videz-le d'abord.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'HPAR55' }, { p: 'PARM60' }],
+        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'PARM60' }],
         tip: true,
       },
       {
         id: 'clinker', q: 'Il se forme une croûte dure (mâchefer) dans le brasier',
         a: `<p>Le mâchefer vient surtout des <b>granulés</b> : certains contiennent trop d'écorce ou de minéraux. Changez de marque en priorité (choisissez ENplus A1 ou DINplus).</p>
-<p>Grattez la croûte poêle froid. Si besoin, rapprochez les <b>nettoyages automatiques du brasier</b> ou choisissez le type de granulés 3, qui augmente l'air.</p>`,
-        go: [{ p: 'PARM60' }, { p: 'PARM92' }],
+<p>Grattez la croûte poêle froid. Si besoin, rapprochez les <b>nettoyages automatiques du brasier</b>.</p>`,
+        go: [{ p: 'PARM60' }],
       },
       {
         id: 'ash', q: 'Il y a beaucoup de cendres',
@@ -85,8 +83,8 @@ const FAQ = [
       {
         id: 'black-smoke', q: 'De la fumée noire ou épaisse sort de la cheminée',
         a: `<p>Au démarrage, un peu de fumée est normale pendant quelques minutes. En pleine chauffe, une fumée noire signifie que le feu manque d'air.</p>
-<p>Mêmes causes et mêmes réglages que la flamme orange et molle : brasier propre, joint de porte, type de granulés 3, un peu plus d'air de combustion. Si cela continue, faites vérifier le conduit.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'PARM24' }],
+<p>Mêmes causes et mêmes réglages que la flamme orange et molle : brasier propre, joint de porte, type de granulés 3. Si cela continue, faites vérifier le conduit et l'arrivée d'air.</p>`,
+        go: [{ p: 'PARM92' }],
       },
     ],
   },
@@ -101,7 +99,7 @@ const FAQ = [
 <li>Vérifiez la <b>ventilation</b> : sur « Arrêt » ou 1, l'air chaud reste dans le poêle.</li>
 <li>Un poêle <b>encrassé</b> (brasier, échangeur, conduit) chauffe moins. Pensez à l'entretien.</li>
 <li>Des <b>granulés de mauvaise qualité</b> chauffent moins.</li></ul>
-<p>Si tout est bon mais qu'il fait toujours froid, le type de granulés 2 (« plus de granulés ») ou un dosage un peu plus haut donne un peu plus de chaleur, à condition que la vitre reste propre.</p>`,
+<p>Si tout est bon mais qu'il fait toujours froid, et que le type de granulés est sur 3, le type 2 (quantité normale) ou un dosage un peu plus haut peut donner un peu plus de chaleur.</p>`,
         go: [{ to: 'power' }, { to: 'fan' }, { p: 'PARM92' }, { p: 'HPAR57' }],
       },
       {
@@ -167,16 +165,13 @@ const FAQ = [
       {
         id: 'slow-start', q: 'L\'allumage est très long ou rate une fois sur deux',
         a: `<p>Causes habituelles : brasier encrassé, granulés humides, résistance d'allumage fatiguée, ou tirage trop fort par grand vent.</p>
-<p><b>Réglages possibles</b> (à faire avec prudence) : un peu plus de <b>granulés envoyés pendant le préchauffage</b>, ou un <b>préchauffage un peu plus long</b>. Ne mettez pas trop de granulés : un brasier trop plein au démarrage fume beaucoup.</p>`,
-        go: [{ p: 'PARM4' }, { p: 'PARM70' }, { p: 'PARM0' }],
-        tip: true,
+<p>Si le brasier est propre et les granulés bien secs, appelez le technicien : les réglages de l'allumage lui sont réservés.</p>`,
       },
       {
         id: 'smoke-start', q: 'Beaucoup de fumée dans le foyer au démarrage',
         a: `<p>Un peu de fumée blanche pendant les premières minutes est normale. Si le foyer se remplit de fumée épaisse, il y a trop de granulés avant que la flamme prenne.</p>
-<p>Videz bien le brasier avant chaque allumage. <b>Réglage :</b> un peu moins de granulés pendant le préchauffage.</p>
+<p>Videz bien le brasier avant chaque allumage. Si cela revient souvent, appelez le technicien.</p>
 <p>⚠️ Si une flamme apparaît brusquement dans un foyer plein de fumée (petite « explosion » ou bruit sourd), arrêtez le poêle et appelez le technicien.</p>`,
-        go: [{ p: 'PARM4' }, { p: 'PARM6' }],
       },
       {
         id: 'long-stop', q: 'Après l\'extinction, le ventilateur continue de tourner',
@@ -190,7 +185,7 @@ const FAQ = [
         id: 'cleaning', q: 'Le poêle souffle fort de temps en temps',
         a: `<p>C'est le <b>nettoyage automatique du brasier</b> : le poêle souffle fort quelques secondes pour chasser les cendres. L'appli affiche alors « Le poêle nettoie son brasier ». C'est normal.</p>
 <p>Si cela vous gêne, l'écart entre deux nettoyages peut être allongé, mais le brasier s'encrassera plus vite.</p>`,
-        go: [{ p: 'PARM60' }, { p: 'PARM61' }],
+        go: [{ p: 'PARM60' }],
       },
     ],
   },
@@ -210,7 +205,6 @@ const FAQ = [
 <li>Brasier sale, plein ou mal posé ? Videz-le poêle froid, débouchez les trous, remettez-le bien à plat.</li>
 <li>Granulés humides ? Changez de sac.</li></ul>
 <p>Réinitialisez l'alarme puis rallumez. Si cela se répète, voyez « L'allumage est très long ou rate » ou appelez le technicien (résistance d'allumage).</p>`,
-        go: [{ p: 'PARM4' }, { p: 'PARM70' }],
       },
       {
         id: 'a241', codes: [241, 248], q: 'Alarme « Cheminée » ou « Dépression »',
@@ -271,9 +265,8 @@ const FAQ = [
         id: 'fan-noise', q: 'Le ventilateur est trop bruyant',
         a: `<ul><li>Activez le <b>mode silencieux</b> (onglet Réglages), surtout pour la nuit.</li>
 <li>Baissez la <b>ventilation</b> sur l'écran « Mon poêle » (1 ou 2), ou mettez-la sur « Auto ».</li>
-<li>Un ventilateur qui siffle ou frotte est sans doute encrassé : un nettoyage par le technicien règle souvent le problème.</li></ul>
-<p><b>Réglage avancé :</b> on peut baisser un peu la vitesse de ventilation pour chaque force du feu.</p>`,
-        go: [{ to: 'silent' }, { to: 'fan' }, { p: 'PARM34' }, { p: 'PARM35' }],
+<li>Un ventilateur qui siffle ou frotte est sans doute encrassé : un nettoyage par le technicien règle souvent le problème.</li></ul>`,
+        go: [{ to: 'silent' }, { to: 'fan' }],
       },
       {
         id: 'clicks', q: 'Des petits claquements métalliques',
