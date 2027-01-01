@@ -60,6 +60,8 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     ok(await p.evaluate(() => !window.__tx.some((c) => !/^GET|^WPC ALLS/.test(c)) && document.getElementById('confirm').classList.contains('hidden')), 'accès direct : aucune écriture possible');
     ok(await p.evaluate(() => FAQ.every((g) => g.items.every((q) => (q.go || []).every((l) => !l.p || (PIDX[l.p] && !PIDX[l.p].ro))))), 'aide : aucun bouton vers un réglage inconnu ou bloqué');
     ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1), 'réglages avancés ouverts : rien ne dépasse');
+    ok(await p.evaluate(() => [...document.querySelectorAll('#paramCatalog *')].every((e) => e.getBoundingClientRect().right <= e.closest('.pgroup').getBoundingClientRect().right + 1)), 'réglages avancés : aucun bouton coupé');
+    ok(!/undefined|NaN|null/.test(await p.textContent('#paramCatalog')), 'réglages avancés : aucun texte cassé');
     await p.evaluate(() => document.getElementById('u_check').click());
     ok(await p.evaluate(() => window.__chk === 1), 'bouton Vérifier maintenant');
     await p.close();

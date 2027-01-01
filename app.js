@@ -1772,7 +1772,7 @@ function updateRowEl(el, k) {
       + (changed ? '<button class="btn" data-act="psave">Enregistrer</button><button class="linkbtn" data-act="pcancel">Annuler</button>' : '');
   }
   const meta = [];
-  if (p.pack && cur !== null && cur !== undefined) meta.push(`de ${p.min} à ${p.max} % chacun`);
+  if (p.pack && !p.ro && cur !== null && cur !== undefined) meta.push(`de ${p.min} à ${p.max} % chacun`);
   else if (!p.ro && !p.opts && cur !== null && cur !== undefined) meta.push(`de ${esc(pfmt(p, p.min ?? 0))} à ${esc(pfmt(p, p.max ?? 255))}`);
   if (changed && cur && !p.opts && !p.pack) meta.push(`<b>${ed > cur ? '+' : ''}${Math.round(((ed - cur) / cur) * 100)} %</b> par rapport à maintenant`);
   if (!p.ro && cur !== null && cur !== undefined) {
@@ -2426,6 +2426,7 @@ const bilanTimer = setInterval(() => {
  * numéro de version : 1 à 3 phrases simples, 100 signes au plus chacune, pour quelqu'un qui n'est pas technicien.
  * ========================================================================= */
 const NEWS = {
+  17: ['Le type de granulés est mieux expliqué, avec ses dosages de granulés et d\'air.'],
   16: ['Les réglages avancés dont l\'effet n\'est pas certain sont maintenant masqués.', 'L\'aide ne propose plus que des réglages vérifiés.'],
   15: ['Après chaque mise à jour, cette fenêtre vous dira ce qui a changé.', 'Un bilan complet de l\'installation peut être envoyé par SMS (dans les réglages avancés).'],
 };

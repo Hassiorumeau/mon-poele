@@ -21,7 +21,7 @@ const FAQ = [
 <li>Vérifiez que la <b>porte ferme bien</b> et que son joint n'est pas écrasé ou abîmé (une feuille de papier coincée dans la porte fermée doit résister quand on tire).</li>
 <li>Si le dernier <b>ramonage</b> ou le nettoyage du conduit date de plus de 6 mois, faites-le faire.</li></ul>
 <p><b>Ensuite, les réglages possibles</b>, dans cet ordre :</p>
-<ol><li><b>Type de granulés → Type 3</b> : le poêle applique alors le dosage du type 3, en général un peu moins de granulés quand le feu est fort.</li>
+<ol><li><b>Type de granulés → Type 3</b> : le poêle applique alors le dosage du type 3, en général un peu moins de granulés et plus d'air.</li>
 <li>Si ce n'est pas suffisant : <b>baisser le dosage du type 3</b>, en force 1 (ou en force 5 si le poêle tourne surtout fort), de 1 % à la fois. Trop bas, la flamme peut s'éteindre : revenez alors à l'origine.</li></ol>
 <p>Avec le bon réglage, la flamme devient plus courte, plus jaune vif, et danse moins vers la vitre.</p>`,
         go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { to: 'power' }],
@@ -54,7 +54,7 @@ const FAQ = [
       {
         id: 'flame-blowtorch', q: 'La flamme est très vive « comme un chalumeau », ou des granulés sautent hors du brasier',
         a: `<p>Là, c'est l'inverse : <b>trop d'air</b> pour la quantité de granulés. Le poêle chauffe moins bien et consomme pour rien, et des braises peuvent tomber à côté du brasier.</p>
-<p><b>Réglages :</b> remettre le type de granulés sur 2 (quantité normale) s'il était sur 3. Si cela continue, l'arrivée d'air doit être réglée par le technicien.</p>
+<p><b>Réglages :</b> remettre le type de granulés sur 2 s'il était sur 3 (le type 3 envoie en général plus d'air). Si cela continue, l'arrivée d'air doit être réglée par le technicien.</p>
 <p>Si cela arrive seulement après un ramonage ou par grand vent, c'est souvent passager.</p>`,
         go: [{ p: 'PARM92' }],
         tip: true,
@@ -99,7 +99,7 @@ const FAQ = [
 <li>Vérifiez la <b>ventilation</b> : sur « Arrêt » ou 1, l'air chaud reste dans le poêle.</li>
 <li>Un poêle <b>encrassé</b> (brasier, échangeur, conduit) chauffe moins. Pensez à l'entretien.</li>
 <li>Des <b>granulés de mauvaise qualité</b> chauffent moins.</li></ul>
-<p>Si tout est bon mais qu'il fait toujours froid, et que le type de granulés est sur 3, le type 2 (quantité normale) ou un dosage un peu plus haut peut donner un peu plus de chaleur.</p>`,
+<p>Si tout est bon mais qu'il fait toujours froid, et que le type de granulés est sur 3, le type 2 ou un dosage un peu plus haut peut donner un peu plus de chaleur.</p>`,
         go: [{ to: 'power' }, { to: 'fan' }, { p: 'PARM92' }, { p: 'HPAR57' }],
       },
       {
