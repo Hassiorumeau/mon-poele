@@ -2425,6 +2425,7 @@ const bilanTimer = setInterval(() => {
  * numéro de version : 1 à 3 phrases simples, 100 signes au plus chacune, pour quelqu'un qui n'est pas technicien.
  * ========================================================================= */
 const NEWS = {
+  16: ['Certains réglages avancés avaient un mauvais nom : c\'est corrigé.', 'Les températures de sécurité du poêle ne peuvent plus être changées par erreur.'],
   15: ['Après chaque mise à jour, cette fenêtre vous dira ce qui a changé.', 'Un bilan complet de l\'installation peut être envoyé par SMS (dans les réglages avancés).'],
 };
 const NEWS_LAST = Math.max(...Object.keys(NEWS).map(Number));

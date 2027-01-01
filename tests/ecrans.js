@@ -52,6 +52,11 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     ok(!(await p.isVisible('#bilanSheet')), 'démo : le bilan ne s\'ouvre pas tout seul');
     await p.click('#bilanBtn'); await p.waitForFunction(() => !BILAN.busy && BILAN.sms, null, { timeout: 40000 });
     ok(/^ESSAI/.test(await p.textContent('#bilanText')), 'bilan complet'); await p.click('#bilanClose');
+    await p.evaluate(() => document.querySelectorAll('.pgroup').forEach((d) => { d.open = true; }));
+    await p.waitForFunction(() => PARAM_GROUPS.every((g) => g.items.every((x) => PV[x.t + x.n] !== undefined)), null, { timeout: 120000 });
+    ok(await p.evaluate(() => ['PARM55', 'PARM57', 'PARM51', 'PARM102'].every((k) => { const r = document.querySelector(`.pgroup .prow[data-k="${k}"]`); return r.querySelector('.pval') && !r.querySelector('[data-act]') && !/°C$/.test(r.querySelector('.pval').textContent); })), 'seuils de sécurité : lecture seule');
+    ok(await p.evaluate(() => FAQ.every((g) => g.items.every((q) => (q.go || []).every((l) => !l.p || (PIDX[l.p] && !PIDX[l.p].unknown && !PIDX[l.p].ro))))), 'aide : aucun bouton vers un réglage inconnu ou bloqué');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1), 'réglages avancés ouverts : rien ne dépasse');
     await p.evaluate(() => document.getElementById('u_check').click());
     ok(await p.evaluate(() => window.__chk === 1), 'bouton Vérifier maintenant');
     await p.close();

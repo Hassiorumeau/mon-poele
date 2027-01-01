@@ -24,9 +24,9 @@ const FAQ = [
 <ol><li><b>Type de granulés → Type 3</b> (« moins de granulés ») : c'est le réglage prévu pour ça. Le poêle envoie moins de granulés et plus d'air.</li>
 <li>Si ce n'est pas suffisant : <b>baisser le dosage</b> du type de granulés choisi, en force 1 (ou en force 5 si le poêle tourne surtout fort), de 2 à 4 % à la fois. C'est le réglage « Dosage des granulés du type… ».</li>
 <li>Ou bien <b>augmenter un peu l'air de combustion</b> à la force la plus utilisée (5 à 10 unités de plus).</li>
-<li>En dernier recours, la durée d'envoi des granulés à cette force (réglage plus brut).</li></ol>
+<li>En dernier recours, la durée d'envoi des granulés en force 1 ou en force 5 (réglage plus brut ; les forces 2 à 4 n'ont pas de réglage connu).</li></ol>
 <p>Avec le bon réglage, la flamme devient plus courte, plus jaune vif, et danse moins vers la vitre.</p>`,
-        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'HPAR55' }, { p: 'PARM24' }, { p: 'PARM25' }, { p: 'PARM10' }, { to: 'power' }],
+        go: [{ p: 'PARM92' }, { p: 'HPAR57' }, { p: 'HPAR55' }, { p: 'PARM24' }, { p: 'PARM25' }, { p: 'PARM10' }, { p: 'PARM18' }, { to: 'power' }],
         tip: true,
       },
       {
