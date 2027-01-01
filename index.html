@@ -249,9 +249,9 @@
 
   <div class="card" id="paramCard">
     <h2>🔧 Réglages du poêle</h2>
-    <p class="hint">Tous les réglages internes connus, classés par thème. Ouvrez un thème pour lire les valeurs actuelles du poêle.</p>
+    <p class="hint">Seuls les réglages internes dont l'effet est vérifié sont affichés, classés par thème. Ouvrez un thème pour lire les valeurs actuelles du poêle.</p>
     <p class="warn">⚠️ Ces réglages changent le fonctionnement du poêle. Changez une seule chose à la fois, par petits pas. L'application garde la valeur d'origine pour pouvoir revenir en arrière.</p>
-    <div class="legend"><span class="tag sure">connu</span> rôle confirmé sur ce poêle ou par le module WPala · <span class="tag pal">Palazzetti</span> rôle documenté sur d'autres poêles Palazzetti (le Delphine 2 est fabriqué par Palazzetti), à confirmer en observant le poêle · <span class="tag guess">déduit</span> rôle supposé · « d'origine » = valeur lue sur votre poêle avant le premier changement</div>
+    <p class="hint">« D'origine » = valeur lue sur votre poêle avant le premier changement.</p>
     <div id="paramCatalog"></div>
     <button id="backupParams" class="btn secondary wide">💾 Sauvegarder tous les paramètres (fichier)</button>
     <p class="hint" id="backupProgress"></p>
@@ -260,17 +260,13 @@
 
   <details class="card" id="expertBox">
     <summary><h2>🧰 Accès direct</h2></summary>
-    <p class="warn">⚠️ Pour les connaisseurs : lecture et écriture par numéro, et commandes manuelles.</p>
+    <p class="warn">⚠️ Pour les connaisseurs : lecture seulement. Rien ne peut être changé d'ici.</p>
 
     <h3>Paramètre par numéro</h3>
     <div class="row">
       <select id="parmType"><option value="PARM">Paramètre</option><option value="HPAR">Paramètre caché</option></select>
       <input type="number" id="parmNum" placeholder="N°" min="0" max="255" inputmode="numeric">
       <button id="parmRead" class="btn">Lire</button>
-    </div>
-    <div class="row">
-      <input type="number" id="parmVal" placeholder="Valeur" inputmode="numeric">
-      <button id="parmWrite" class="btn danger">Écrire</button>
     </div>
 
     <h3>Programmation du poêle</h3>

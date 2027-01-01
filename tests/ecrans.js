@@ -54,8 +54,11 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
     ok(/^ESSAI/.test(await p.textContent('#bilanText')), 'bilan complet'); await p.click('#bilanClose');
     await p.evaluate(() => document.querySelectorAll('.pgroup').forEach((d) => { d.open = true; }));
     await p.waitForFunction(() => PARAM_GROUPS.every((g) => g.items.every((x) => PV[x.t + x.n] !== undefined)), null, { timeout: 120000 });
-    ok(await p.evaluate(() => ['PARM55', 'PARM57', 'PARM51', 'PARM102'].every((k) => { const r = document.querySelector(`.pgroup .prow[data-k="${k}"]`); return r.querySelector('.pval') && !r.querySelector('[data-act]') && !/°C$/.test(r.querySelector('.pval').textContent); })), 'seuils de sécurité : lecture seule');
-    ok(await p.evaluate(() => FAQ.every((g) => g.items.every((q) => (q.go || []).every((l) => !l.p || (PIDX[l.p] && !PIDX[l.p].unknown && !PIDX[l.p].ro))))), 'aide : aucun bouton vers un réglage inconnu ou bloqué');
+    ok((await p.evaluate(() => [...document.querySelectorAll('.prow [data-act], .prow select')].map((e) => e.closest('.prow').dataset.k).filter((k, i, a) => a.indexOf(k) === i).sort().join())) === 'HPAR57,PARM50,PARM60,PARM92,PARM94', 'seuls les 5 réglages vérifiés sont modifiables');
+    await p.evaluate(() => { const s = LINK.send.bind(LINK); window.__tx = []; LINK.send = (c, ...a) => { window.__tx.push(c); return s(c, ...a); }; document.getElementById('expertBox').open = true; });
+    for (const c of ['SET PARM 55 200', 'set+hpar+57+1', 'CMD OFF', 'XX']) { await p.fill('#rawCmd', c); await p.click('#rawSend'); }
+    ok(await p.evaluate(() => !window.__tx.some((c) => !/^GET|^WPC ALLS/.test(c)) && document.getElementById('confirm').classList.contains('hidden')), 'accès direct : aucune écriture possible');
+    ok(await p.evaluate(() => FAQ.every((g) => g.items.every((q) => (q.go || []).every((l) => !l.p || (PIDX[l.p] && !PIDX[l.p].ro))))), 'aide : aucun bouton vers un réglage inconnu ou bloqué');
     ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1), 'réglages avancés ouverts : rien ne dépasse');
     await p.evaluate(() => document.getElementById('u_check').click());
     ok(await p.evaluate(() => window.__chk === 1), 'bouton Vérifier maintenant');

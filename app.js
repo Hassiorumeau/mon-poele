@@ -222,7 +222,7 @@ class DemoLink {
     this.chrd = { CHRSTATUS: 0 };
     for (let i = 1; i <= 6; i++) this.chrd['P' + i] = { CHRSETP: 19 + (i % 3), START: i === 1 ? '06:30' : '00:00', STOP: i === 1 ? '08:30' : '00:00' };
     for (let d = 1; d <= 7; d++) this.chrd['D' + d] = { M1: 'P1', M2: 'OFF', M3: 'OFF' };
-    this.parms = { PARM92: 1 };
+    this.parms = { PARM92: 2 };
   }
   get connected() { return true; }
   start() {
@@ -381,7 +381,7 @@ function startLink() {
   S.d = {}; S.stdt = null; S.chrd = null; S.cjrd = null; S.wpcOk = null; S.module = null; S.authErr = false; S.topicErr = false;
   S.lastData = 0; S.timeAt = 0; loadJournal(); DIAG.last = null;
   S.broker = 'idle'; // pour relire toutes les données dès la nouvelle connexion
-  if (typeof PV !== 'undefined') { Object.keys(PV).forEach((k) => delete PV[k]); Object.keys(PEDIT).forEach((k) => delete PEDIT[k]); loadOrig(); document.querySelectorAll('.prow[data-k]').forEach((el) => updateRowEl(el, el.dataset.k)); }
+  if (typeof PV !== 'undefined') { Object.keys(PV).forEach((k) => delete PV[k]); Object.keys(PEDIT).forEach((k) => delete PEDIT[k]); loadOrig(); addMasked(); buildCatalog(); document.querySelectorAll('.prow[data-k]').forEach((el) => updateRowEl(el, el.dataset.k)); }
   const handlers = {
     status: (st, err) => {
       const was = S.broker;
@@ -1684,23 +1684,14 @@ $('parmRead').onclick = async () => {
   if (n === '') return toast('Indiquez un numéro de paramètre.', true);
   const r = await cmd(`GET ${$('parmType').value} ${n}`, null).catch(() => null);
   if (r && r.SUCCESS) {
-    const vals = Object.values(r.DATA || {});
-    if (vals.length === 1 && typeof vals[0] !== 'object') $('parmVal').value = vals[0];
     $('rawOut').textContent = JSON.stringify(r, null, 1);
   }
-};
-$('parmWrite').onclick = async () => {
-  const n = $('parmNum').value, v = $('parmVal').value;
-  if (n === '' || v === '') return toast('Indiquez le numéro et la valeur.', true);
-  if (!canWrite()) return;
-  if (!(await confirmBox('⚠️', `Écrire la valeur ${v} dans le ${$('parmType').value === 'HPAR' ? 'paramètre caché' : 'paramètre'} ${n} ?`))) return;
-  const r = await cmd(`SET ${$('parmType').value} ${n} ${v}`, '✓ Paramètre écrit', { confirmed: true }).catch(() => null);
-  if (r) $('rawOut').textContent = JSON.stringify(r, null, 1);
 };
 $('rawSend').onclick = async () => {
   const c = $('rawCmd').value.trim().replace(/\+/g, ' ');
   if (!c) return;
-  if (isWriteCmd(c) && (!canWrite() || !(await confirmBox('⚠️', `Envoyer « ${c} » au poêle ?`)))) return;
+  // Lecture seulement : tout changement passe par les boutons de l'appli, dont l'effet est vérifié
+  if (!/^GET\s|^WPC\s+(ALLS|TMRD|CJRD)$/i.test(c)) return toast('Ici, seules les commandes de lecture (GET…) sont permises.', true);
   $('rawOut').textContent = '…';
   try { const r = await LINK.send(c); $('rawOut').textContent = JSON.stringify(r, null, 1); } catch (e) { $('rawOut').textContent = 'Erreur : ' + e.message; }
 };
@@ -1722,6 +1713,15 @@ try { localStorage.removeItem('monpoele.orig'); } catch { /* ancienne clé commu
 const pkey = (p) => p.t + p.n;
 const PIDX = {};
 PARAM_GROUPS.forEach((g) => g.items.forEach((p) => { PIDX[pkey(p)] = p; }));
+/* Réglages masqués depuis (effet non prouvé) mais déjà changés avec cette appli : on garde seulement « Revenir à l'origine » */
+function addMasked() {
+  const i = PARAM_GROUPS.findIndex((g) => g.id === 'masked');
+  if (i >= 0) PARAM_GROUPS.splice(i, 1).forEach((g) => g.items.forEach((p) => delete PIDX[pkey(p)]));
+  const items = Object.keys(ORIG).filter((k) => !PIDX[k] && /^(PARM|HPAR)\d+$/.test(k)).map((k) => ({ t: k.slice(0, 4), n: Number(k.slice(4)), name: `Réglage n° ${k.slice(4)}`, ro: true, desc: '' }));
+  if (!items.length) return;
+  items.forEach((p) => { PIDX[pkey(p)] = p; });
+  PARAM_GROUPS.push({ id: 'masked', icon: '↩︎', title: 'Anciens réglages modifiés', intro: 'Ces réglages ont été changés avec l\'appli, puis masqués car leur effet n\'est pas certain. Vous pouvez seulement remettre la valeur d\'origine.', items });
+}
 /* Paramètre « double » : octet bas = % en force du feu 1, octet haut = % en force du feu 5 */
 const unpack = (raw) => [raw & 255, (raw >> 8) & 255];
 const repack = (lo, hi) => (hi << 8) | lo;
@@ -1737,7 +1737,7 @@ function buildCatalog() {
     <summary><span>${g.icon} ${esc(g.title)} <span class="pnum">(${g.items.length})</span></span></summary>
     <p class="gintro">${esc(g.intro)}</p>
     ${g.items.map((p) => `<div class="prow" data-k="${pkey(p)}">
-      <div class="pname">${esc(p.name)} ${p.unknown ? '<span class="tag unk">inconnu</span>' : p.sure === false ? '<span class="tag guess">déduit</span>' : p.sure === 'pal' ? '<span class="tag pal">Palazzetti</span>' : '<span class="tag sure">connu</span>'}
+      <div class="pname">${esc(p.name)}
         <span class="pnum">${p.t === 'HPAR' ? 'caché ' : ''}n° ${p.n}</span></div>
       ${p.desc ? `<div class="pdesc">${esc(p.desc)}</div>` : ''}
       <div class="pctl"><span class="hint">—</span></div><div class="pmeta"></div></div>`).join('')}
@@ -1775,11 +1775,10 @@ function updateRowEl(el, k) {
   if (p.pack && cur !== null && cur !== undefined) meta.push(`de ${p.min} à ${p.max} % chacun`);
   else if (!p.ro && !p.opts && cur !== null && cur !== undefined) meta.push(`de ${esc(pfmt(p, p.min ?? 0))} à ${esc(pfmt(p, p.max ?? 255))}`);
   if (changed && cur && !p.opts && !p.pack) meta.push(`<b>${ed > cur ? '+' : ''}${Math.round(((ed - cur) / cur) * 100)} %</b> par rapport à maintenant`);
-  if (!p.ro && !p.unknown && cur !== null && cur !== undefined) {
+  if (!p.ro && cur !== null && cur !== undefined) {
     const out = p.pack ? unpack(cur).some((x) => x < p.min || x > p.max) : (p.min !== undefined && cur < p.min) || (p.max !== undefined && cur > p.max);
     if (out) meta.push('<b>⚠️ Valeur inhabituelle pour ce réglage : son rôle est peut-être différent sur ce poêle. Ne le changez pas sans l\'avis d\'un technicien.</b>');
   }
-  if (p.unknown && p.t === 'HPAR' && cur > 255) { const [a, b2] = unpack(cur); meta.push(`peut contenir deux valeurs : ${a} et ${b2}`); }
   const o = ORIG[k];
   if (o !== undefined && cur !== null && cur !== undefined && o !== cur) meta.push(`d'origine : ${esc(pfmt(p, o))} <button class="linkbtn" data-act="prestore">↩︎ Revenir à l'origine</button>`);
   el.querySelector('.pmeta').innerHTML = meta.join(' · ');
@@ -1810,6 +1809,7 @@ async function readGroup(gid) {
 }
 async function writeParam(p, v) {
   const k = pkey(p), cur = PV[k];
+  if (p.ro && v !== ORIG[k]) return;
   if (!canWrite()) return;
   // Réglage peut-être changé sur l'écran du poêle depuis la dernière lecture : on relit avant de demander
   let fresh;
@@ -1895,6 +1895,7 @@ $('backupParams').onclick = async () => {
     $('backupProgress').textContent = 'Sauvegarde interrompue : le poêle ne répond pas.';
   } finally { $('backupParams').disabled = false; }
 };
+addMasked();
 buildCatalog();
 
 /* ----- Formulaire de connexion (premier lancement et réglages) ----- */
@@ -2425,7 +2426,7 @@ const bilanTimer = setInterval(() => {
  * numéro de version : 1 à 3 phrases simples, 100 signes au plus chacune, pour quelqu'un qui n'est pas technicien.
  * ========================================================================= */
 const NEWS = {
-  16: ['Certains réglages avancés avaient un mauvais nom : c\'est corrigé.', 'Les températures de sécurité du poêle ne peuvent plus être changées par erreur.'],
+  16: ['Les réglages avancés dont l\'effet n\'est pas certain sont maintenant masqués.', 'L\'aide ne propose plus que des réglages vérifiés.'],
   15: ['Après chaque mise à jour, cette fenêtre vous dira ce qui a changé.', 'Un bilan complet de l\'installation peut être envoyé par SMS (dans les réglages avancés).'],
 };
 const NEWS_LAST = Math.max(...Object.keys(NEWS).map(Number));
