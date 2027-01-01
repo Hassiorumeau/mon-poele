@@ -11,15 +11,18 @@
  *  - P060 temps entre deux nettoyages : intervalle mesuré ;
  *  - P050 écart de rallumage en mode éco : la bibliothèque lit l'adresse 0x1C32 (0x1C00 + 50) comme SECO, en 0,1 °C ;
  *  - P094 rappel d'entretien, en jours de chauffe (1 jour = 24 h) : rappel observé à l'heure exacte du compteur, valeur changée puis relue ;
+ *  - HPAR 55, 56 et 58 (granulés et air du type 2, air du type 3) : table de la bibliothèque (lecture seule) ;
  *  - P076, HPAR 2 à 7 : lus par la bibliothèque (lecture seule).
- * Masqués malgré un indice :
- *  - P010 et P018 (durée de la vis en force 1 et 5) : valeurs confirmées, mais l'effet d'un changement sur les forces 2 à 4 n'est pas connu ;
- *  - P012, P014, P016 : ce ne sont PAS les durées des forces 2 à 4. P009, P011, P013, P015, P017, P089 : rôle inconnu ;
- *  - P079 : tolérance de dépression en % (bibliothèque). Contrôle de sécurité, 0 le désactive ;
- *  - P055, P057 : seuils de température des fumées, unité non établie. Ne jamais les modifier ;
- *  - P051 et P053 : consigne (× 5) et mode éco, déjà gérés par l'appli et le panneau. P084 : consigne des poêles à eau ;
- *  - P098 à P100, P105 : lus par la bibliothèque, mais effet d'un changement sur le poêle non vérifié ;
- *  - les autres : seulement décrits pour d'autres modèles (palazzetti-lola, palazzetti-martina).
+ * La table commentée de la bibliothèque (Palazzetti.h) donne le rôle de presque tous les numéros, mais beaucoup dépendent des options du poêle
+ * (HPAR 25 + 2 × P076, soit HPAR 27 pour la configuration 1). Masqués, donc :
+ *  - P009 à P018, vis à granulés : impairs = pause, pairs = marche, forces 1 à 5. Avec l'option +16384, le poêle calcule les temps
+ *    entre la force 1 et la force 5 : P012, P014 et P016 ne servent pas ;
+ *  - P019 à P028, air de combustion. Avec l'option +1 (extracteur réglé en tours par minute), ce sont P040 à P049 qui servent
+ *    (× 11,74 tr/min, P045 à P049 = forces 1 à 5). P045 à P049 ne sont PAS un ventilateur 3 ;
+ *  - P055 et P057, seuils des fumées : × 3 °C (Palazzetti) ou × 2 (Fumis) selon le poêle. Ne jamais les modifier ;
+ *  - P079 et P080 : contrôle de la dépression (écart en %, 0 = pas de contrôle, et délai). Sécurité ;
+ *  - P051 et P053 : consigne (× 5) et écart d'arrêt du mode éco (0 = coupé), gérés par l'appli et le panneau ;
+ *  - HPAR 53 et 54 : granulés et air du type 1. L'air du type 1 peut être réglé très bas : ce type n'est pas proposé.
  *
  * Champs : t = PARM ou HPAR, n = numéro, name, desc, unit, scale (valeur affichée = brute × scale),
  *          min / max (valeur brute), def (valeur de départ du mode démo, jamais affichée), ro = lecture seule,
@@ -30,13 +33,16 @@
 const PARAM_GROUPS = [
   {
     id: 'pellet', icon: '🪵', title: 'Granulés',
-    intro: 'Commencez par le type de granulés. Le dosage ne sert que si le type 3 est choisi.',
+    intro: 'Commencez par le type de granulés. Le dosage réglable ne sert que si le type 3 est choisi.',
     items: [
       { t: 'PARM', n: 92, name: 'Type de granulés', def: 2, min: 1, max: 3,
-        desc: 'Le type 2 envoie la quantité normale de granulés. Le type 3 applique le dosage réglé juste en dessous, en général un peu moins de granulés quand le feu est fort.',
-        opts: { 2: 'Type 2 · quantité normale', 3: 'Type 3 · dosage réglable' } },
+        desc: 'Chaque type a son propre dosage de granulés et d\'air, enregistré dans le poêle et affiché juste en dessous. En général, le type 3 envoie un peu moins de granulés et plus d\'air.',
+        opts: { 2: 'Type 2', 3: 'Type 3 · granulés réglables' } },
       { t: 'HPAR', n: 57, pack: true, min: 94, max: 100, def: 24164,
         name: 'Dosage des granulés du type 3', desc: 'Pourcentage de granulés envoyés avec le type 3, en force du feu 1 et en force du feu 5 (100 % = quantité normale). Un dosage trop bas peut éteindre la flamme : changez de 1 % à la fois.' },
+      { t: 'HPAR', n: 58, pack: true, ro: true, def: 28270, name: 'Air du type 3', desc: 'Air envoyé au feu avec le type 3 (100 % = normal). À lire seulement.' },
+      { t: 'HPAR', n: 55, pack: true, ro: true, def: 25700, name: 'Dosage des granulés du type 2', desc: 'À lire seulement.' },
+      { t: 'HPAR', n: 56, pack: true, ro: true, def: 25700, name: 'Air du type 2', desc: 'À lire seulement.' },
     ],
   },
   {
